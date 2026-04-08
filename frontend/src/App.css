@@ -880,3 +880,32 @@
     text-align: left;
   }
 }
+
+/* Xero Client Input Rows */
+.xero-client-inputs {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.xero-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.xero-input-row label {
+  font-size: 13px;
+  color: #555;
+  min-width: 90px;
+  font-weight: 500;
+}
+
+.xero-input-row input[type="email"] {
+  flex: 1;
+}
+
+.xero-input-row .input-with-prefix.small {
+  flex: 1;
+}

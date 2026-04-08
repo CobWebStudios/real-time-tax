@@ -1123,14 +1123,12 @@ async def get_xero_clients():
         )
         
         logging.info(f"Xero API response status: {response.status_code}")
-        logging.info(f"Xero API response headers: {dict(response.headers)}")
         
         response_text = response.text
         logging.info(f"Xero API response body (first 500 chars): {response_text[:500]}")
         
         if response.status_code != 200:
             logging.error(f"Failed to fetch Xero contacts: {response_text}")
-            # Return more detailed error
             return {
                 "success": False,
                 "error": f"Xero API returned status {response.status_code}",
@@ -1151,31 +1149,55 @@ async def get_xero_clients():
             }
         
         contacts = data.get("Contacts", [])
+        logging.info(f"Total Xero contacts returned: {len(contacts)}")
         
+        # Filter contacts to only include real clients/business contacts
+        # Exclude system accounts (revenue accounts, expense accounts, etc.)
+        # A real client typically has IsCustomer=true, IsSupplier=true, or has an email/phone
         clients = []
+        skipped = []
         for contact in contacts:
-            clients.append({
-                "id": contact.get("ContactID"),
-                "name": contact.get("Name", "Unknown"),
-                "email": contact.get("EmailAddress", ""),
-                "contact_name": (contact.get("FirstName", "") + " " + contact.get("LastName", "")).strip(),
-                "tax_number": contact.get("TaxNumber", ""),
-                "industry": "Business",
-                "financial_year_end": "2026-03-31",
-                "financials": {
-                    "revenue": 0,
-                    "expenses": 0,
-                    "profit": 0
-                }
-            })
+            is_customer = contact.get("IsCustomer", False)
+            is_supplier = contact.get("IsSupplier", False)
+            has_email = bool(contact.get("EmailAddress", ""))
+            contact_status = contact.get("ContactStatus", "")
+            name = contact.get("Name", "Unknown")
+            
+            # Include if: is a customer, is a supplier, or has an email address
+            # This filters out system/account contacts that are neither
+            if is_customer or is_supplier or has_email:
+                clients.append({
+                    "id": contact.get("ContactID"),
+                    "name": name,
+                    "email": contact.get("EmailAddress", ""),
+                    "contact_name": (contact.get("FirstName", "") + " " + contact.get("LastName", "")).strip(),
+                    "tax_number": contact.get("TaxNumber", ""),
+                    "industry": "Customer" if is_customer else ("Supplier" if is_supplier else "Contact"),
+                    "is_customer": is_customer,
+                    "is_supplier": is_supplier,
+                    "financial_year_end": "2026-03-31",
+                    "financials": {
+                        "revenue": 0,
+                        "expenses": 0,
+                        "profit": 0
+                    }
+                })
+            else:
+                skipped.append(name)
+        
+        logging.info(f"Filtered to {len(clients)} client contacts, skipped {len(skipped)} system/account contacts")
+        if skipped:
+            logging.info(f"Skipped contacts: {skipped[:10]}...")  # Log first 10
         
         return {
             "success": True,
             "organisation": xero_tokens.get("organisation_name"),
             "client_count": len(clients),
+            "total_contacts": len(contacts),
+            "filtered_out": len(skipped),
             "clients": clients,
             "is_demo": False,
-            "note": "Profit data needs to be entered manually"
+            "note": "Showing customers, suppliers, and contacts with email. Profit data needs to be entered manually."
         }
         
     except HTTPException:

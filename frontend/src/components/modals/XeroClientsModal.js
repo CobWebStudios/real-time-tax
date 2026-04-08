@@ -28,7 +28,7 @@ function XeroClientsModal({
           <button className="btn-link" onClick={onSelectAll}>
             <input
               type="checkbox"
-              checked={selectedClients.size === clients.length}
+              checked={selectedClients.size === clients.length && clients.length > 0}
               readOnly
             />
             Select All ({clients.length})
@@ -39,6 +39,10 @@ function XeroClientsModal({
             </button>
           )}
         </div>
+
+        <p className="modal-hint" style={{ padding: '0 20px', fontSize: '13px', color: '#666', margin: '4px 0 8px' }}>
+          Showing {clients.length} client contacts (revenue/expense accounts filtered out). Enter email and profit for each client.
+        </p>
 
         <div className="modal-content">
           {clients.map((client) => (
@@ -55,27 +59,54 @@ function XeroClientsModal({
                 />
                 <div className="xero-client-info">
                   <strong>{client.name}</strong>
-                  <span>{client.email || 'No email'}</span>
+                  {client.contact_name && <span style={{ fontSize: '12px', color: '#888' }}>{client.contact_name}</span>}
                 </div>
                 <span className="industry-badge">{client.industry}</span>
               </div>
-              <div className="xero-client-profit-input" onClick={(e) => e.stopPropagation()}>
-                <label>Annual Profit (NZD):</label>
-                <div className="input-with-prefix small">
-                  <span className="prefix">$</span>
+
+              <div className="xero-client-inputs" onClick={(e) => e.stopPropagation()}>
+                <div className="xero-input-row">
+                  <label>Email:</label>
                   <input
-                    type="number"
-                    placeholder="Enter profit"
-                    value={client.financials?.profit || ''}
+                    type="email"
+                    placeholder="client@example.com"
+                    value={client.email || ''}
                     onChange={(e) => {
                       const newClients = clients.map(c =>
                         c.id === client.id
-                          ? {...c, financials: {...c.financials, profit: parseFloat(e.target.value) || 0}}
+                          ? {...c, email: e.target.value}
                           : c
                       );
                       setClients(newClients);
                     }}
+                    style={{
+                      flex: 1,
+                      padding: '6px 10px',
+                      border: '1px solid #ddd',
+                      borderRadius: '6px',
+                      fontSize: '13px',
+                      backgroundColor: client.email ? '#fff' : '#fff8e1'
+                    }}
                   />
+                </div>
+                <div className="xero-input-row">
+                  <label>Profit (NZD):</label>
+                  <div className="input-with-prefix small">
+                    <span className="prefix">$</span>
+                    <input
+                      type="number"
+                      placeholder="Enter profit"
+                      value={client.financials?.profit || ''}
+                      onChange={(e) => {
+                        const newClients = clients.map(c =>
+                          c.id === client.id
+                            ? {...c, financials: {...c.financials, profit: parseFloat(e.target.value) || 0}}
+                            : c
+                        );
+                        setClients(newClients);
+                      }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
