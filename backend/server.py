@@ -857,8 +857,9 @@ async def get_xero_auth_url():
     # Generate state for CSRF protection
     state = str(uuid.uuid4())
     
-    # Scopes needed for Practice Manager
-    scopes = "openid profile email offline_access accounting.transactions.read accounting.contacts.read accounting.settings.read"
+    # Start with minimal scopes - just openid for basic auth
+    # User can add more scopes in Xero Developer Portal
+    scopes = "openid profile email offline_access"
     
     auth_url = (
         f"{XERO_AUTH_URL}?"
@@ -966,7 +967,8 @@ async def connect_xero(use_demo: bool = False):
         raise HTTPException(status_code=500, detail="Xero credentials not configured")
     
     state = str(uuid.uuid4())
-    scopes = "openid profile email offline_access accounting.transactions.read accounting.contacts.read accounting.settings.read"
+    # Start with minimal scopes - just openid for basic auth
+    scopes = "openid profile email offline_access"
     
     auth_url = (
         f"{XERO_AUTH_URL}?"
