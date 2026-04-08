@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { FiHash, FiMail } from 'react-icons/fi';
+import { FiHash, FiMail, FiMinusCircle } from 'react-icons/fi';
 import { formatCurrency } from '../../utils/formatters';
 
 const API_URL = '/api';
@@ -9,10 +9,12 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [profit, setProfit] = useState('');
+  const [provisionalTax, setProvisionalTax] = useState('');
+  const [withholdingTax, setWithholdingTax] = useState('');
 
   const handleManualCalculate = async () => {
     if (!clientName.trim() || !clientEmail.trim() || !profit.trim() || isNaN(Number(profit)) || Number(profit) <= 0) {
-      alert('Please fill in all fields with valid data');
+      alert('Please fill in client name, email, and profit');
       return;
     }
 
@@ -23,6 +25,8 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
           client_name: clientName.trim(),
           client_email: clientEmail.trim(),
           profit: Number(profit),
+          provisional_tax: Number(provisionalTax) || 0,
+          withholding_tax: Number(withholdingTax) || 0,
         }]
       });
 
@@ -31,6 +35,8 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
         setClientName('');
         setClientEmail('');
         setProfit('');
+        setProvisionalTax('');
+        setWithholdingTax('');
         alert('Tax calculation completed!');
       }
     } catch (error) {
@@ -39,6 +45,9 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
       setLoading(false);
     }
   };
+
+  const totalTaxPaid = (Number(provisionalTax) || 0) + (Number(withholdingTax) || 0);
+  const hasTaxPaid = selectedCalculation && (selectedCalculation.total_tax_paid > 0);
 
   return (
     <div className="tab-content">
@@ -78,6 +87,45 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
           </div>
         </div>
 
+        <div className="tax-paid-section">
+          <h3 className="tax-paid-title"><FiMinusCircle /> Taxes Already Paid</h3>
+          <p className="tax-paid-hint">Enter any provisional or withholding taxes already paid to deduct from total tax</p>
+
+          <div className="form-row">
+            <div className="form-group half">
+              <label>Provisional Tax Paid</label>
+              <div className="input-with-prefix">
+                <span className="prefix">$</span>
+                <input
+                  type="number"
+                  placeholder="0.00"
+                  value={provisionalTax}
+                  onChange={(e) => setProvisionalTax(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="form-group half">
+              <label>Withholding Tax (RWT)</label>
+              <div className="input-with-prefix">
+                <span className="prefix">$</span>
+                <input
+                  type="number"
+                  placeholder="0.00"
+                  value={withholdingTax}
+                  onChange={(e) => setWithholdingTax(e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {totalTaxPaid > 0 && (
+            <div className="tax-paid-summary">
+              Total taxes already paid: <strong>{formatCurrency(totalTaxPaid)}</strong>
+            </div>
+          )}
+        </div>
+
         <button
           className="btn btn-primary"
           onClick={handleManualCalculate}
@@ -105,8 +153,43 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
               <span className="label">ACC Levy</span>
               <span className="value danger">{formatCurrency(selectedCalculation.acc_levy)}</span>
             </div>
+            <div className="result-item highlight">
+              <span className="label">Total Tax</span>
+              <span className="value danger">{formatCurrency(selectedCalculation.total_deductions)}</span>
+            </div>
+          </div>
+
+          {hasTaxPaid && (
+            <div className="tax-paid-results">
+              <div className="tax-paid-divider">
+                <span>Taxes Already Paid</span>
+              </div>
+              {selectedCalculation.provisional_tax > 0 && (
+                <div className="tax-paid-line">
+                  <span>Provisional Tax Paid</span>
+                  <span className="credit">-{formatCurrency(selectedCalculation.provisional_tax)}</span>
+                </div>
+              )}
+              {selectedCalculation.withholding_tax > 0 && (
+                <div className="tax-paid-line">
+                  <span>Withholding Tax (RWT)</span>
+                  <span className="credit">-{formatCurrency(selectedCalculation.withholding_tax)}</span>
+                </div>
+              )}
+              <div className={`residual-tax-box ${selectedCalculation.residual_tax > 0 ? 'to-pay' : 'refund'}`}>
+                <span className="residual-label">
+                  {selectedCalculation.residual_tax > 0 ? 'Residual Tax to Pay' : 'Tax Refund Due'}
+                </span>
+                <span className="residual-amount">
+                  {formatCurrency(Math.abs(selectedCalculation.residual_tax))}
+                </span>
+              </div>
+            </div>
+          )}
+
+          <div className="result-grid" style={{ marginTop: '12px' }}>
             <div className="result-item">
-              <span className="label">After Tax</span>
+              <span className="label">After Tax Income</span>
               <span className="value success">{formatCurrency(selectedCalculation.after_tax_income)}</span>
             </div>
           </div>

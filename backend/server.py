@@ -372,6 +372,10 @@ class TaxCalculationRecord(BaseModel):
     after_tax_income: float
     effective_rate: float
     tax_year: str
+    provisional_tax: float = 0.0
+    withholding_tax: float = 0.0
+    total_tax_paid: float = 0.0
+    residual_tax: float = 0.0
     created_at: datetime = Field(default_factory=datetime.utcnow)
     email_sent: bool = False
     batch_id: Optional[str] = None
@@ -454,6 +458,36 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     """Generate email content for tax calculation."""
     subject = f"Your Tax Calculation for {record['tax_year']} - {record['client_name']}"
     
+    provisional_tax = record.get('provisional_tax', 0) or 0
+    withholding_tax = record.get('withholding_tax', 0) or 0
+    total_tax_paid = record.get('total_tax_paid', 0) or 0
+    residual_tax = record.get('residual_tax', 0) or 0
+    has_tax_paid = total_tax_paid > 0
+    
+    # Build tax paid rows for HTML email
+    tax_paid_html = ""
+    if has_tax_paid:
+        if provisional_tax > 0:
+            tax_paid_html += f"""
+                <tr style="background: #e3f2fd;">
+                    <td style="padding: 12px; color: #333; font-weight: bold; border: 1px solid #e0e0e0;">Less: Provisional Tax Paid</td>
+                    <td style="padding: 12px; color: #1565c0; text-align: right; font-size: 16px; border: 1px solid #e0e0e0;">-NZ${provisional_tax:,.2f}</td>
+                </tr>"""
+        if withholding_tax > 0:
+            tax_paid_html += f"""
+                <tr style="background: #e3f2fd;">
+                    <td style="padding: 12px; color: #333; font-weight: bold; border: 1px solid #e0e0e0;">Less: Withholding Tax (RWT)</td>
+                    <td style="padding: 12px; color: #1565c0; text-align: right; font-size: 16px; border: 1px solid #e0e0e0;">-NZ${withholding_tax:,.2f}</td>
+                </tr>"""
+        
+        residual_color = "#dc3545" if residual_tax > 0 else "#28a745"
+        residual_label = "Residual Tax to Pay" if residual_tax > 0 else "Tax Refund Due"
+        tax_paid_html += f"""
+                <tr style="background: {residual_color};">
+                    <td style="padding: 15px; color: white; font-weight: bold;">{residual_label}</td>
+                    <td style="padding: 15px; color: white; text-align: right; font-size: 18px;">NZ${abs(residual_tax):,.2f}</td>
+                </tr>"""
+    
     body_html = f"""
     <html>
     <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
@@ -483,7 +517,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                 <tr style="background: #dc3545;">
                     <td style="padding: 15px; color: white; font-weight: bold;">Total Deductions</td>
                     <td style="padding: 15px; color: white; text-align: right; font-size: 18px;">NZ${record['total_deductions']:,.2f}</td>
-                </tr>
+                </tr>{tax_paid_html}
                 <tr style="background: #28a745;">
                     <td style="padding: 15px; color: white; font-weight: bold;">After-Tax Income</td>
                     <td style="padding: 15px; color: white; text-align: right; font-size: 18px;">NZ${record['after_tax_income']:,.2f}</td>
@@ -515,6 +549,16 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     </html>
     """
     
+    # Build tax paid section for plain text
+    tax_paid_text = ""
+    if has_tax_paid:
+        if provisional_tax > 0:
+            tax_paid_text += f"\nLess: Provisional Tax Paid: -NZ${provisional_tax:,.2f}"
+        if withholding_tax > 0:
+            tax_paid_text += f"\nLess: Withholding Tax (RWT): -NZ${withholding_tax:,.2f}"
+        residual_label = "Residual Tax to Pay" if residual_tax > 0 else "Tax Refund Due"
+        tax_paid_text += f"\n{residual_label}: NZ${abs(residual_tax):,.2f}"
+    
     body_text = f"""Tax Calculation Summary - New Zealand Tax Year {record['tax_year']}
 
 Dear {record['client_name']},
@@ -524,7 +568,7 @@ Please find below your tax calculation based on the profit amount provided:
 Annual Profit: NZ${record['profit']:,.2f}
 Income Tax: NZ${record['income_tax']:,.2f}
 ACC Earners' Levy: NZ${record['acc_levy']:,.2f}
-Total Deductions: NZ${record['total_deductions']:,.2f}
+Total Deductions: NZ${record['total_deductions']:,.2f}{tax_paid_text}
 After-Tax Income: NZ${record['after_tax_income']:,.2f}
 Effective Rate (Tax + ACC): {record['effective_rate']:.2f}%
 
@@ -743,11 +787,16 @@ async def bulk_calculate(data: BulkCalculationRequest):
             name = client.get("client_name", "").strip()
             email = client.get("client_email", "").strip()
             profit = float(client.get("profit", 0))
+            provisional_tax = float(client.get("provisional_tax", 0))
+            withholding_tax = float(client.get("withholding_tax", 0))
             
             if not name or not email or profit <= 0:
                 continue
             
             tax_result = calculate_full_tax(profit)
+            
+            total_tax_paid = round(provisional_tax + withholding_tax, 2)
+            residual_tax = round(tax_result.total_deductions - total_tax_paid, 2)
             
             record = TaxCalculationRecord(
                 client_name=name,
@@ -759,6 +808,10 @@ async def bulk_calculate(data: BulkCalculationRequest):
                 after_tax_income=tax_result.after_tax_income,
                 effective_rate=tax_result.effective_total_rate,
                 tax_year=tax_result.tax_year,
+                provisional_tax=provisional_tax,
+                withholding_tax=withholding_tax,
+                total_tax_paid=total_tax_paid,
+                residual_tax=residual_tax,
                 batch_id=batch_id
             )
             
