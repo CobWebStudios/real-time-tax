@@ -209,14 +209,23 @@ async def make_xero_request(method: str, url: str, **kwargs):
     if not token:
         raise HTTPException(status_code=401, detail="Not connected to Xero or token expired")
     
-    async with httpx.AsyncClient() as client:
+    logging.info(f"Making Xero request: {method} {url}")
+    logging.info(f"Using tenant_id: {xero_tokens.get('tenant_id')}")
+    
+    async with httpx.AsyncClient(timeout=30.0) as client:
         headers = kwargs.pop("headers", {})
         headers["Authorization"] = f"Bearer {token}"
+        headers["Accept"] = "application/json"
         
         if xero_tokens.get("tenant_id"):
             headers["Xero-tenant-id"] = xero_tokens["tenant_id"]
         
+        # Log headers without auth token
+        safe_headers = {k: v for k, v in headers.items() if k != 'Authorization'}
+        logging.info(f"Request headers (without auth): {safe_headers}")
+        
         response = await client.request(method, url, headers=headers, **kwargs)
+        logging.info(f"Response status: {response.status_code}")
         return response
 load_dotenv(ROOT_DIR / '.env')
 
@@ -1058,11 +1067,34 @@ async def get_xero_clients():
             params={"where": "IsCustomer==true"}
         )
         
-        if response.status_code != 200:
-            logging.error(f"Failed to fetch Xero contacts: {response.text}")
-            raise HTTPException(status_code=response.status_code, detail="Failed to fetch clients from Xero")
+        logging.info(f"Xero API response status: {response.status_code}")
+        logging.info(f"Xero API response headers: {dict(response.headers)}")
         
-        data = response.json()
+        response_text = response.text
+        logging.info(f"Xero API response body (first 500 chars): {response_text[:500]}")
+        
+        if response.status_code != 200:
+            logging.error(f"Failed to fetch Xero contacts: {response_text}")
+            # Return more detailed error
+            return {
+                "success": False,
+                "error": f"Xero API returned status {response.status_code}",
+                "detail": response_text[:500],
+                "clients": []
+            }
+        
+        # Try to parse JSON
+        try:
+            data = response.json()
+        except Exception as json_error:
+            logging.error(f"Failed to parse Xero response as JSON: {json_error}")
+            return {
+                "success": False,
+                "error": "Invalid JSON response from Xero",
+                "detail": response_text[:500],
+                "clients": []
+            }
+        
         contacts = data.get("Contacts", [])
         
         clients = []
@@ -1071,14 +1103,14 @@ async def get_xero_clients():
                 "id": contact.get("ContactID"),
                 "name": contact.get("Name", "Unknown"),
                 "email": contact.get("EmailAddress", ""),
-                "contact_name": contact.get("FirstName", "") + " " + contact.get("LastName", ""),
+                "contact_name": (contact.get("FirstName", "") + " " + contact.get("LastName", "")).strip(),
                 "tax_number": contact.get("TaxNumber", ""),
                 "industry": "Business",
                 "financial_year_end": "2026-03-31",
                 "financials": {
-                    "revenue": 0,  # Would need to fetch from reports
+                    "revenue": 0,
                     "expenses": 0,
-                    "profit": 0  # User will need to enter this
+                    "profit": 0
                 }
             })
         
@@ -1088,13 +1120,15 @@ async def get_xero_clients():
             "client_count": len(clients),
             "clients": clients,
             "is_demo": False,
-            "note": "Profit data needs to be entered manually or fetched from Practice Manager"
+            "note": "Profit data needs to be entered manually"
         }
         
     except HTTPException:
         raise
     except Exception as e:
         logging.error(f"Error fetching Xero clients: {e}")
+        import traceback
+        logging.error(traceback.format_exc())
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/xero/clients/{client_id}/financials")

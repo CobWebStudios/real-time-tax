@@ -127,13 +127,21 @@ function App() {
     setLoading(true);
     try {
       const response = await axios.get(`${API_URL}/xero/clients`);
+      console.log('Xero clients response:', response.data);
       if (response.data.success) {
         setXeroClients(response.data.clients);
         setShowXeroClientsModal(true);
         setSelectedXeroClients(new Set());
+      } else {
+        // Show error details if available
+        const errorMsg = response.data.error || 'Failed to fetch clients';
+        const detail = response.data.detail ? `\n\nDetails: ${response.data.detail}` : '';
+        alert(`${errorMsg}${detail}`);
       }
     } catch (error) {
-      alert('Failed to fetch clients from Xero');
+      console.error('Fetch Xero clients error:', error);
+      const errorMsg = error.response?.data?.detail || error.message || 'Failed to fetch clients from Xero';
+      alert(errorMsg);
     } finally {
       setLoading(false);
     }
