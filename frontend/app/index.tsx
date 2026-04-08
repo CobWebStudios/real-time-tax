@@ -163,21 +163,27 @@ export default function TaxCalculator() {
   }, []);
 
   // Xero functions
-  const handleConnectXero = async () => {
+  const handleConnectXero = async (useDemo: boolean = false) => {
     setLoading(true);
     try {
-      const response = await fetch(`${API_URL}/api/xero/connect`, {
+      const response = await fetch(`${API_URL}/api/xero/connect?use_demo=${useDemo}`, {
         method: 'POST',
       });
       const data = await response.json();
       
       if (data.success) {
-        Alert.alert(
-          'Connected to Xero',
-          `Successfully connected to ${data.organisation_name}\n\n(Demo Mode - Using sample data)`,
-          [{ text: 'OK' }]
-        );
-        fetchXeroStatus();
+        if (data.auth_url && !useDemo) {
+          // Real OAuth - open in browser
+          await Linking.openURL(data.auth_url);
+        } else {
+          // Demo mode
+          Alert.alert(
+            'Connected to Xero',
+            `Successfully connected to ${data.organisation_name}\n\n(Demo Mode - Using sample data)`,
+            [{ text: 'OK' }]
+          );
+          fetchXeroStatus();
+        }
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to connect to Xero');
@@ -592,20 +598,31 @@ export default function TaxCalculator() {
             </TouchableOpacity>
           </View>
         ) : (
-          <TouchableOpacity
-            style={[styles.xeroConnectButton, loading && styles.buttonDisabled]}
-            onPress={handleConnectXero}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <>
-                <Ionicons name="link" size={20} color="#fff" />
-                <Text style={styles.xeroConnectButtonText}>Connect to Xero</Text>
-              </>
-            )}
-          </TouchableOpacity>
+          <View style={styles.xeroButtons}>
+            <TouchableOpacity
+              style={[styles.xeroConnectButton, loading && styles.buttonDisabled]}
+              onPress={() => handleConnectXero(false)}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color="#fff" />
+              ) : (
+                <>
+                  <Ionicons name="link" size={20} color="#fff" />
+                  <Text style={styles.xeroConnectButtonText}>Connect to Xero</Text>
+                </>
+              )}
+            </TouchableOpacity>
+            
+            <TouchableOpacity
+              style={styles.xeroDemoButton}
+              onPress={() => handleConnectXero(true)}
+              disabled={loading}
+            >
+              <Ionicons name="flask-outline" size={18} color="#13B5EA" />
+              <Text style={styles.xeroDemoButtonText}>Try Demo Mode</Text>
+            </TouchableOpacity>
+          </View>
         )}
       </View>
 
@@ -1163,6 +1180,9 @@ const styles = StyleSheet.create({
   xeroDisconnectText: { color: '#dc3545', fontSize: 14 },
   xeroConnectButton: { backgroundColor: '#13B5EA', borderRadius: 10, paddingVertical: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
   xeroConnectButtonText: { color: '#fff', fontSize: 16, fontWeight: '600' },
+  xeroButtons: { gap: 12 },
+  xeroDemoButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 12, borderRadius: 10, borderWidth: 2, borderColor: '#13B5EA', gap: 8 },
+  xeroDemoButtonText: { color: '#13B5EA', fontSize: 14, fontWeight: '600' },
   
   howItWorksCard: { backgroundColor: '#fff', borderRadius: 12, padding: 20, marginBottom: 16 },
   howItWorksTitle: { fontSize: 16, fontWeight: '600', color: '#333', marginBottom: 16 },

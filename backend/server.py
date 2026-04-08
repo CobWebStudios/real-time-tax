@@ -1,5 +1,5 @@
-from fastapi import FastAPI, APIRouter, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, APIRouter, HTTPException, Query
+from fastapi.responses import StreamingResponse, RedirectResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -7,10 +7,13 @@ import os
 import logging
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 import io
+import httpx
+import base64
+import json
 
 # Microsoft Graph imports
 from azure.identity import ClientSecretCredential
@@ -24,6 +27,25 @@ from msgraph.generated.users.item.send_mail.send_mail_post_request_body import S
 import random
 
 ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / '.env')
+
+# Xero OAuth2 Configuration
+XERO_CLIENT_ID = os.environ.get('XERO_CLIENT_ID')
+XERO_CLIENT_SECRET = os.environ.get('XERO_CLIENT_SECRET')
+XERO_REDIRECT_URI = os.environ.get('XERO_REDIRECT_URI', 'https://real-time-tax.preview.emergentagent.com/api/xero/callback')
+XERO_AUTH_URL = "https://login.xero.com/identity/connect/authorize"
+XERO_TOKEN_URL = "https://identity.xero.com/connect/token"
+XERO_CONNECTIONS_URL = "https://api.xero.com/connections"
+XERO_PM_API_BASE = "https://api.xero.com/practicemanager/3.0"
+
+# Xero token storage (in production, use Redis or database)
+xero_tokens: Dict[str, Any] = {
+    "access_token": None,
+    "refresh_token": None,
+    "expires_at": None,
+    "tenant_id": None,
+    "organisation_name": None
+}
 
 # ==================== XERO MOCK DATA ====================
 # This simulates data that would come from Xero Practice Manager API
@@ -131,8 +153,71 @@ xero_connection_state = {
     "connected": False,
     "organisation_name": None,
     "tenant_id": None,
-    "connected_at": None
+    "connected_at": None,
+    "is_demo": False  # Will be True if using demo mode, False if real Xero
 }
+
+# Helper functions for Xero OAuth2
+async def refresh_xero_token():
+    """Refresh the Xero access token using the refresh token."""
+    global xero_tokens
+    
+    if not xero_tokens.get("refresh_token"):
+        return False
+    
+    async with httpx.AsyncClient() as client:
+        auth_string = base64.b64encode(f"{XERO_CLIENT_ID}:{XERO_CLIENT_SECRET}".encode()).decode()
+        
+        response = await client.post(
+            XERO_TOKEN_URL,
+            headers={
+                "Authorization": f"Basic {auth_string}",
+                "Content-Type": "application/x-www-form-urlencoded"
+            },
+            data={
+                "grant_type": "refresh_token",
+                "refresh_token": xero_tokens["refresh_token"]
+            }
+        )
+        
+        if response.status_code == 200:
+            token_data = response.json()
+            xero_tokens["access_token"] = token_data["access_token"]
+            xero_tokens["refresh_token"] = token_data.get("refresh_token", xero_tokens["refresh_token"])
+            xero_tokens["expires_at"] = datetime.utcnow() + timedelta(seconds=token_data.get("expires_in", 1800))
+            return True
+    
+    return False
+
+async def get_valid_xero_token():
+    """Get a valid Xero access token, refreshing if necessary."""
+    global xero_tokens
+    
+    if not xero_tokens.get("access_token"):
+        return None
+    
+    # Check if token is expired or about to expire
+    if xero_tokens.get("expires_at") and datetime.utcnow() >= xero_tokens["expires_at"] - timedelta(minutes=5):
+        if not await refresh_xero_token():
+            return None
+    
+    return xero_tokens["access_token"]
+
+async def make_xero_request(method: str, url: str, **kwargs):
+    """Make an authenticated request to Xero API."""
+    token = await get_valid_xero_token()
+    if not token:
+        raise HTTPException(status_code=401, detail="Not connected to Xero or token expired")
+    
+    async with httpx.AsyncClient() as client:
+        headers = kwargs.pop("headers", {})
+        headers["Authorization"] = f"Bearer {token}"
+        
+        if xero_tokens.get("tenant_id"):
+            headers["Xero-tenant-id"] = xero_tokens["tenant_id"]
+        
+        response = await client.request(method, url, headers=headers, **kwargs)
+        return response
 load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
@@ -752,40 +837,172 @@ async def get_email_status():
 @api_router.get("/xero/status")
 async def get_xero_status():
     """Get Xero connection status."""
+    is_connected = xero_tokens.get("access_token") is not None or xero_connection_state["connected"]
+    
     return {
-        "connected": xero_connection_state["connected"],
-        "organisation_name": xero_connection_state["organisation_name"],
-        "tenant_id": xero_connection_state["tenant_id"],
+        "connected": is_connected,
+        "organisation_name": xero_tokens.get("organisation_name") or xero_connection_state["organisation_name"],
+        "tenant_id": xero_tokens.get("tenant_id") or xero_connection_state["tenant_id"],
         "connected_at": xero_connection_state["connected_at"],
-        "is_demo": True  # Flag to indicate this is demo mode
+        "is_demo": xero_connection_state.get("is_demo", False),
+        "xero_configured": bool(XERO_CLIENT_ID and XERO_CLIENT_SECRET)
     }
 
+@api_router.get("/xero/auth-url")
+async def get_xero_auth_url():
+    """Get the Xero OAuth2 authorization URL."""
+    if not XERO_CLIENT_ID:
+        raise HTTPException(status_code=500, detail="Xero credentials not configured")
+    
+    # Generate state for CSRF protection
+    state = str(uuid.uuid4())
+    
+    # Scopes needed for Practice Manager
+    scopes = "openid profile email offline_access accounting.transactions.read accounting.contacts.read accounting.settings.read"
+    
+    auth_url = (
+        f"{XERO_AUTH_URL}?"
+        f"response_type=code&"
+        f"client_id={XERO_CLIENT_ID}&"
+        f"redirect_uri={XERO_REDIRECT_URI}&"
+        f"scope={scopes}&"
+        f"state={state}"
+    )
+    
+    return {
+        "auth_url": auth_url,
+        "state": state
+    }
+
+@api_router.get("/xero/callback")
+async def xero_callback(code: str = Query(None), state: str = Query(None), error: str = Query(None)):
+    """Handle Xero OAuth2 callback."""
+    global xero_tokens, xero_connection_state
+    
+    if error:
+        # Redirect to frontend with error
+        return RedirectResponse(url=f"https://real-time-tax.preview.emergentagent.com?xero_error={error}")
+    
+    if not code:
+        return RedirectResponse(url="https://real-time-tax.preview.emergentagent.com?xero_error=no_code")
+    
+    try:
+        # Exchange code for tokens
+        async with httpx.AsyncClient() as client:
+            auth_string = base64.b64encode(f"{XERO_CLIENT_ID}:{XERO_CLIENT_SECRET}".encode()).decode()
+            
+            response = await client.post(
+                XERO_TOKEN_URL,
+                headers={
+                    "Authorization": f"Basic {auth_string}",
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                data={
+                    "grant_type": "authorization_code",
+                    "code": code,
+                    "redirect_uri": XERO_REDIRECT_URI
+                }
+            )
+            
+            if response.status_code != 200:
+                logging.error(f"Token exchange failed: {response.text}")
+                return RedirectResponse(url=f"https://real-time-tax.preview.emergentagent.com?xero_error=token_exchange_failed")
+            
+            token_data = response.json()
+            xero_tokens["access_token"] = token_data["access_token"]
+            xero_tokens["refresh_token"] = token_data.get("refresh_token")
+            xero_tokens["expires_at"] = datetime.utcnow() + timedelta(seconds=token_data.get("expires_in", 1800))
+            
+            # Get connections to find tenant ID
+            connections_response = await client.get(
+                XERO_CONNECTIONS_URL,
+                headers={"Authorization": f"Bearer {xero_tokens['access_token']}"}
+            )
+            
+            if connections_response.status_code == 200:
+                connections = connections_response.json()
+                if connections:
+                    # Use the first connection
+                    xero_tokens["tenant_id"] = connections[0]["tenantId"]
+                    xero_tokens["organisation_name"] = connections[0].get("tenantName", "Xero Organisation")
+                    
+                    xero_connection_state["connected"] = True
+                    xero_connection_state["organisation_name"] = xero_tokens["organisation_name"]
+                    xero_connection_state["tenant_id"] = xero_tokens["tenant_id"]
+                    xero_connection_state["connected_at"] = datetime.utcnow().isoformat()
+                    xero_connection_state["is_demo"] = False
+            
+            logging.info(f"Successfully connected to Xero: {xero_tokens.get('organisation_name')}")
+            return RedirectResponse(url="https://real-time-tax.preview.emergentagent.com?xero_success=true")
+            
+    except Exception as e:
+        logging.error(f"Xero callback error: {e}")
+        return RedirectResponse(url=f"https://real-time-tax.preview.emergentagent.com?xero_error={str(e)}")
+
 @api_router.post("/xero/connect")
-async def connect_xero():
+async def connect_xero(use_demo: bool = False):
     """
-    Mock Xero OAuth connection.
-    In production, this would redirect to Xero OAuth flow.
+    Connect to Xero - either redirect to OAuth or use demo mode.
     """
-    # Simulate successful OAuth connection
-    xero_connection_state["connected"] = True
-    xero_connection_state["organisation_name"] = "NZ Taxation Practice"
-    xero_connection_state["tenant_id"] = "demo-tenant-" + str(uuid.uuid4())[:8]
-    xero_connection_state["connected_at"] = datetime.utcnow().isoformat()
+    global xero_connection_state
+    
+    if use_demo:
+        # Use demo mode with mock data
+        xero_connection_state["connected"] = True
+        xero_connection_state["organisation_name"] = "NZ Taxation Practice (Demo)"
+        xero_connection_state["tenant_id"] = "demo-tenant-" + str(uuid.uuid4())[:8]
+        xero_connection_state["connected_at"] = datetime.utcnow().isoformat()
+        xero_connection_state["is_demo"] = True
+        
+        return {
+            "success": True,
+            "message": "Connected to Xero (Demo Mode)",
+            "organisation_name": xero_connection_state["organisation_name"],
+            "is_demo": True
+        }
+    
+    # Return auth URL for real OAuth flow
+    if not XERO_CLIENT_ID:
+        raise HTTPException(status_code=500, detail="Xero credentials not configured")
+    
+    state = str(uuid.uuid4())
+    scopes = "openid profile email offline_access accounting.transactions.read accounting.contacts.read accounting.settings.read"
+    
+    auth_url = (
+        f"{XERO_AUTH_URL}?"
+        f"response_type=code&"
+        f"client_id={XERO_CLIENT_ID}&"
+        f"redirect_uri={XERO_REDIRECT_URI}&"
+        f"scope={scopes}&"
+        f"state={state}"
+    )
     
     return {
         "success": True,
-        "message": "Successfully connected to Xero Practice Manager (Demo)",
-        "organisation_name": xero_connection_state["organisation_name"],
-        "is_demo": True
+        "auth_url": auth_url,
+        "message": "Redirect to auth_url to connect to Xero"
     }
 
 @api_router.post("/xero/disconnect")
 async def disconnect_xero():
     """Disconnect from Xero."""
-    xero_connection_state["connected"] = False
-    xero_connection_state["organisation_name"] = None
-    xero_connection_state["tenant_id"] = None
-    xero_connection_state["connected_at"] = None
+    global xero_tokens, xero_connection_state
+    
+    xero_tokens = {
+        "access_token": None,
+        "refresh_token": None,
+        "expires_at": None,
+        "tenant_id": None,
+        "organisation_name": None
+    }
+    
+    xero_connection_state = {
+        "connected": False,
+        "organisation_name": None,
+        "tenant_id": None,
+        "connected_at": None,
+        "is_demo": False
+    }
     
     return {
         "success": True,
@@ -795,37 +1012,87 @@ async def disconnect_xero():
 @api_router.get("/xero/clients")
 async def get_xero_clients():
     """
-    Get clients from Xero Practice Manager.
-    In production, this would call the Xero API.
+    Get clients from Xero.
+    Uses real API if connected, otherwise uses demo data.
     """
-    if not xero_connection_state["connected"]:
+    # Check if using demo mode
+    if xero_connection_state.get("is_demo"):
+        # Return mock data
+        clients = []
+        for client in MOCK_XERO_CLIENTS:
+            clients.append({
+                "id": client["id"],
+                "name": client["name"],
+                "email": client["email"],
+                "contact_name": client["contact_name"],
+                "tax_number": client["tax_number"],
+                "industry": client["industry"],
+                "financial_year_end": client["financial_year_end"],
+                "financials": {
+                    "revenue": client["revenue"],
+                    "expenses": client["expenses"],
+                    "profit": client["profit"]
+                }
+            })
+        
+        return {
+            "success": True,
+            "organisation": xero_connection_state["organisation_name"],
+            "client_count": len(clients),
+            "clients": clients,
+            "is_demo": True
+        }
+    
+    # Check if connected to real Xero
+    if not xero_tokens.get("access_token"):
         raise HTTPException(status_code=401, detail="Not connected to Xero. Please connect first.")
     
-    # Return mock client data with financial info
-    clients = []
-    for client in MOCK_XERO_CLIENTS:
-        clients.append({
-            "id": client["id"],
-            "name": client["name"],
-            "email": client["email"],
-            "contact_name": client["contact_name"],
-            "tax_number": client["tax_number"],
-            "industry": client["industry"],
-            "financial_year_end": client["financial_year_end"],
-            "financials": {
-                "revenue": client["revenue"],
-                "expenses": client["expenses"],
-                "profit": client["profit"]
-            }
-        })
-    
-    return {
-        "success": True,
-        "organisation": xero_connection_state["organisation_name"],
-        "client_count": len(clients),
-        "clients": clients,
-        "is_demo": True
-    }
+    try:
+        # Try to get contacts from Xero Accounting API
+        response = await make_xero_request(
+            "GET",
+            "https://api.xero.com/api.xro/2.0/Contacts",
+            params={"where": "IsCustomer==true"}
+        )
+        
+        if response.status_code != 200:
+            logging.error(f"Failed to fetch Xero contacts: {response.text}")
+            raise HTTPException(status_code=response.status_code, detail="Failed to fetch clients from Xero")
+        
+        data = response.json()
+        contacts = data.get("Contacts", [])
+        
+        clients = []
+        for contact in contacts:
+            clients.append({
+                "id": contact.get("ContactID"),
+                "name": contact.get("Name", "Unknown"),
+                "email": contact.get("EmailAddress", ""),
+                "contact_name": contact.get("FirstName", "") + " " + contact.get("LastName", ""),
+                "tax_number": contact.get("TaxNumber", ""),
+                "industry": "Business",
+                "financial_year_end": "2026-03-31",
+                "financials": {
+                    "revenue": 0,  # Would need to fetch from reports
+                    "expenses": 0,
+                    "profit": 0  # User will need to enter this
+                }
+            })
+        
+        return {
+            "success": True,
+            "organisation": xero_tokens.get("organisation_name"),
+            "client_count": len(clients),
+            "clients": clients,
+            "is_demo": False,
+            "note": "Profit data needs to be entered manually or fetched from Practice Manager"
+        }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        logging.error(f"Error fetching Xero clients: {e}")
+        raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/xero/clients/{client_id}/financials")
 async def get_xero_client_financials(client_id: str):
