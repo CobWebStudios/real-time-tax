@@ -310,9 +310,9 @@ app = FastAPI(title="NZTaxation Calculator API")
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
-# NZ Tax Brackets for 2025/2026 (1 April 2025 - 31 March 2026)
+# NZ Tax Brackets for 2026/2027 (1 April 2026 - 31 March 2027)
 TAX_BRACKETS_2025_2026 = {
-    "year": "2025/2026",
+    "year": "2026/2027",
     "effective_from": "2025-04-01",
     "effective_to": "2026-03-31",
     "brackets": [
@@ -324,9 +324,9 @@ TAX_BRACKETS_2025_2026 = {
     ]
 }
 
-# ACC Levy Rates for 2025/2026
+# ACC Levy Rates for 2026/2027
 ACC_RATES_2025_2026 = {
-    "year": "2025/2026",
+    "year": "2026/2027",
     "earners_levy_rate": 1.45,
     "max_liable_earnings": 152790,
     "description": "ACC Earners' Levy covers non-work injuries"
@@ -740,7 +740,7 @@ async def download_template():
             ["7. Upload this file to the Tax Calculator app"],
             ["8. Review calculations and send emails to clients"],
             [""],
-            ["Tax Year: 2025/2026 (1 April 2025 - 31 March 2026)"],
+            ["Tax Year: 2026/2027 (1 April 2026 - 31 March 2027)"],
             [""],
             ["Income Tax Brackets:"],
             ["$0 - $15,600: 10.5%"],
@@ -1232,7 +1232,7 @@ async def get_xero_clients():
                     "industry": "Customer" if is_customer else ("Supplier" if is_supplier else "Contact"),
                     "is_customer": is_customer,
                     "is_supplier": is_supplier,
-                    "financial_year_end": "2026-03-31",
+                    "financial_year_end": "2027-03-31",
                     "financials": {
                         "revenue": 0,
                         "expenses": 0,
@@ -1283,7 +1283,7 @@ async def get_xero_client_financials(client_id: str):
         "success": True,
         "client_id": client_id,
         "client_name": client["name"],
-        "financial_year": "2025/2026",
+        "financial_year": "2026/2027",
         "profit_and_loss": {
             "revenue": client["revenue"],
             "expenses": client["expenses"],
