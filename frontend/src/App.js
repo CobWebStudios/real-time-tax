@@ -368,6 +368,19 @@ function App() {
     }
   };
 
+  const handleDeleteAllCalculations = async () => {
+    if (!window.confirm(`Are you sure you want to delete all ${calculations.length} calculations? This cannot be undone.`)) return;
+
+    try {
+      await axios.delete(`${API_URL}/calculations`);
+      setCalculations([]);
+      setSelectedForEmail(new Set());
+      alert('All calculations deleted');
+    } catch (error) {
+      alert('Failed to delete calculations');
+    }
+  };
+
   // ==================== MANUAL CALCULATION CALLBACK ====================
 
   const handleCalculationComplete = (calculation) => {
@@ -424,6 +437,7 @@ function App() {
             onSendBulkEmails={handleSendBulkEmails}
             onEmailPreview={handleEmailPreview}
             onDeleteCalculation={handleDeleteCalculation}
+            onDeleteAllCalculations={handleDeleteAllCalculations}
           />
         )}
       </main>

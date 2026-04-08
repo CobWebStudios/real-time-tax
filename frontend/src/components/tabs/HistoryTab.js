@@ -9,7 +9,8 @@ function HistoryTab({
   onSelectAllForEmail,
   onSendBulkEmails,
   onEmailPreview,
-  onDeleteCalculation
+  onDeleteCalculation,
+  onDeleteAllCalculations
 }) {
   return (
     <div className="tab-content">
@@ -23,11 +24,16 @@ function HistoryTab({
             />
             Select All Unsent
           </button>
-          {selectedForEmail.size > 0 && (
-            <button className="btn btn-outlook btn-sm" onClick={onSendBulkEmails}>
-              <FiSend /> Send ({selectedForEmail.size})
+          <div className="bulk-actions-right">
+            {selectedForEmail.size > 0 && (
+              <button className="btn btn-outlook btn-sm" onClick={onSendBulkEmails}>
+                <FiSend /> Send ({selectedForEmail.size})
+              </button>
+            )}
+            <button className="btn btn-danger btn-sm" onClick={onDeleteAllCalculations}>
+              <FiTrash2 /> Delete All
             </button>
-          )}
+          </div>
         </div>
       )}
 

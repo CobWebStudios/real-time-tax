@@ -855,6 +855,12 @@ async def delete_calculation(calculation_id: str):
         raise HTTPException(status_code=404, detail="Calculation not found")
     return {"message": "Calculation deleted successfully"}
 
+@api_router.delete("/calculations")
+async def delete_all_calculations():
+    """Delete all tax calculation records."""
+    result = await db.calculations.delete_many({})
+    return {"success": True, "deleted_count": result.deleted_count}
+
 @api_router.get("/calculations/{calculation_id}/email-preview", response_model=EmailPreviewResponse)
 async def get_email_preview(calculation_id: str):
     """Get email preview for a calculation."""

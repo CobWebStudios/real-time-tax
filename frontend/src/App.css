@@ -477,6 +477,23 @@
   margin-bottom: 16px;
 }
 
+.bulk-actions-right {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.btn-danger {
+  background: #dc3545;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-danger:hover {
+  background: #c82333;
+}
+
 /* Calculations List */
 .calculations-list {
   display: flex;
