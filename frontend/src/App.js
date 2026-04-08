@@ -1,12 +1,18 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import * as XLSX from 'xlsx';
-import { saveAs } from 'file-saver';
-import { 
-  FiUploadCloud, FiDownload, FiMail, FiTrash2, FiCheckCircle, 
-  FiClock, FiHash, FiLink, FiX, FiSend, FiFileText
-} from 'react-icons/fi';
 import './App.css';
+
+// Components
+import Header from './components/Header';
+import Navigation from './components/Navigation';
+import XeroTab from './components/tabs/XeroTab';
+import ExcelTab from './components/tabs/ExcelTab';
+import ManualTab from './components/tabs/ManualTab';
+import HistoryTab from './components/tabs/HistoryTab';
+import XeroClientsModal from './components/modals/XeroClientsModal';
+import UploadPreviewModal from './components/modals/UploadPreviewModal';
+import EmailPreviewModal from './components/modals/EmailPreviewModal';
 
 const API_URL = '/api';
 
@@ -17,26 +23,21 @@ function App() {
   const [taxBrackets, setTaxBrackets] = useState(null);
   const [emailStatus, setEmailStatus] = useState(null);
   const [xeroStatus, setXeroStatus] = useState(null);
-  
-  // Form state
-  const [clientName, setClientName] = useState('');
-  const [clientEmail, setClientEmail] = useState('');
-  const [profit, setProfit] = useState('');
-  
+
   // Modal state
   const [showEmailModal, setShowEmailModal] = useState(false);
   const [showXeroClientsModal, setShowXeroClientsModal] = useState(false);
   const [showUploadPreview, setShowUploadPreview] = useState(false);
   const [emailPreview, setEmailPreview] = useState(null);
   const [selectedCalculation, setSelectedCalculation] = useState(null);
-  
+
   // Xero state
   const [xeroClients, setXeroClients] = useState([]);
   const [selectedXeroClients, setSelectedXeroClients] = useState(new Set());
-  
+
   // Upload state
   const [uploadedData, setUploadedData] = useState([]);
-  
+
   // Bulk email selection
   const [selectedForEmail, setSelectedForEmail] = useState(new Set());
 
@@ -45,14 +46,15 @@ function App() {
     fetchTaxBrackets();
     fetchEmailStatus();
     fetchXeroStatus();
-    
-    // Check for Xero callback
+
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('xero_success')) {
       fetchXeroStatus();
       window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
+
+  // ==================== DATA FETCHING ====================
 
   const fetchCalculations = async () => {
     try {
@@ -90,7 +92,8 @@ function App() {
     }
   };
 
-  // Xero functions
+  // ==================== XERO HANDLERS ====================
+
   const handleConnectXero = async (useDemo = false) => {
     setLoading(true);
     try {
@@ -127,19 +130,16 @@ function App() {
     setLoading(true);
     try {
       const response = await axios.get(`${API_URL}/xero/clients`);
-      console.log('Xero clients response:', response.data);
       if (response.data.success) {
         setXeroClients(response.data.clients);
         setShowXeroClientsModal(true);
         setSelectedXeroClients(new Set());
       } else {
-        // Show error details if available
         const errorMsg = response.data.error || 'Failed to fetch clients';
         const detail = response.data.detail ? `\n\nDetails: ${response.data.detail}` : '';
         alert(`${errorMsg}${detail}`);
       }
     } catch (error) {
-      console.error('Fetch Xero clients error:', error);
       const errorMsg = error.response?.data?.detail || error.message || 'Failed to fetch clients from Xero';
       alert(errorMsg);
     } finally {
@@ -171,7 +171,6 @@ function App() {
       return;
     }
 
-    // Get selected clients with their profit values
     const clientsToImport = xeroClients
       .filter(c => selectedXeroClients.has(c.id))
       .map(c => ({
@@ -180,7 +179,6 @@ function App() {
         profit: c.financials?.profit || 0
       }));
 
-    // Check if any selected client has zero profit
     const clientsWithoutProfit = clientsToImport.filter(c => !c.profit || c.profit <= 0);
     if (clientsWithoutProfit.length > 0) {
       alert(`Please enter profit amounts for all selected clients.\n\nMissing: ${clientsWithoutProfit.map(c => c.client_name).join(', ')}`);
@@ -192,7 +190,7 @@ function App() {
       const response = await axios.post(`${API_URL}/bulk-calculate`, {
         clients: clientsToImport
       });
-      
+
       if (response.data.success) {
         alert(`Successfully imported ${response.data.processed} clients and calculated their taxes!`);
         setShowXeroClientsModal(false);
@@ -208,8 +206,9 @@ function App() {
     }
   };
 
-  // Excel functions
-  const handleDownloadTemplate = async () => {
+  // ==================== EXCEL HANDLERS ====================
+
+  const handleDownloadTemplate = () => {
     window.open(`${API_URL}/download-template`, '_blank');
   };
 
@@ -270,39 +269,8 @@ function App() {
     }
   };
 
-  // Manual calculation
-  const handleManualCalculate = async () => {
-    if (!clientName.trim() || !clientEmail.trim() || !profit.trim() || isNaN(Number(profit)) || Number(profit) <= 0) {
-      alert('Please fill in all fields with valid data');
-      return;
-    }
+  // ==================== EMAIL HANDLERS ====================
 
-    setLoading(true);
-    try {
-      const response = await axios.post(`${API_URL}/bulk-calculate`, {
-        clients: [{
-          client_name: clientName.trim(),
-          client_email: clientEmail.trim(),
-          profit: Number(profit),
-        }]
-      });
-
-      if (response.data.success && response.data.calculations.length > 0) {
-        setSelectedCalculation(response.data.calculations[0]);
-        fetchCalculations();
-        setClientName('');
-        setClientEmail('');
-        setProfit('');
-        alert('Tax calculation completed!');
-      }
-    } catch (error) {
-      alert('Failed to calculate tax.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Email functions
   const handleEmailPreview = async (calculation) => {
     setLoading(true);
     try {
@@ -347,7 +315,7 @@ function App() {
 
     setLoading(true);
     try {
-      const response = await axios.post(`${API_URL}/send-bulk-emails`, 
+      const response = await axios.post(`${API_URL}/send-bulk-emails`,
         Array.from(selectedForEmail)
       );
       if (response.data.success) {
@@ -363,6 +331,8 @@ function App() {
       setLoading(false);
     }
   };
+
+  // ==================== HISTORY HANDLERS ====================
 
   const toggleEmailSelection = (id) => {
     const newSet = new Set(selectedForEmail);
@@ -385,7 +355,7 @@ function App() {
 
   const handleDeleteCalculation = async (id) => {
     if (!window.confirm('Are you sure you want to delete this calculation?')) return;
-    
+
     try {
       await axios.delete(`${API_URL}/calculations/${id}`);
       setCalculations(prev => prev.filter(c => c.id !== id));
@@ -396,490 +366,94 @@ function App() {
     }
   };
 
-  const formatCurrency = (amount) => {
-    return `NZ$${amount.toLocaleString('en-NZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // ==================== MANUAL CALCULATION CALLBACK ====================
+
+  const handleCalculationComplete = (calculation) => {
+    setSelectedCalculation(calculation);
+    fetchCalculations();
   };
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-NZ', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
+  // ==================== RENDER ====================
 
   return (
     <div className="app">
-      {/* Header */}
-      <header className="header">
-        <div className="header-content">
-          <h1>NZTaxation Calculator</h1>
-          <p>Income Tax + ACC Levies • 2025/2026</p>
-        </div>
-      </header>
+      <Header />
+      <Navigation
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        calculationsCount={calculations.length}
+      />
 
-      {/* Navigation */}
-      <nav className="nav">
-        <button 
-          className={`nav-tab ${activeTab === 'xero' ? 'active' : ''}`}
-          onClick={() => setActiveTab('xero')}
-        >
-          <span className="xero-icon">X</span>
-          Xero
-        </button>
-        <button 
-          className={`nav-tab ${activeTab === 'upload' ? 'active' : ''}`}
-          onClick={() => setActiveTab('upload')}
-        >
-          <FiUploadCloud />
-          Excel
-        </button>
-        <button 
-          className={`nav-tab ${activeTab === 'manual' ? 'active' : ''}`}
-          onClick={() => setActiveTab('manual')}
-        >
-          <FiHash />
-          Manual
-        </button>
-        <button 
-          className={`nav-tab ${activeTab === 'history' ? 'active' : ''}`}
-          onClick={() => setActiveTab('history')}
-        >
-          <FiClock />
-          History ({calculations.length})
-        </button>
-      </nav>
-
-      {/* Main Content */}
       <main className="main">
-        {/* Xero Tab */}
         {activeTab === 'xero' && (
-          <div className="tab-content">
-            <div className="card xero-card">
-              <div className="xero-header">
-                <div className="xero-logo">xero</div>
-                <div className="xero-info">
-                  <h2>Xero Practice Manager</h2>
-                  <p>{xeroStatus?.connected 
-                    ? `Connected to ${xeroStatus.organisation_name}`
-                    : 'Import client contacts and enter profit data'
-                  }</p>
-                </div>
-              </div>
-
-              {xeroStatus?.is_demo && xeroStatus?.connected && (
-                <div className="demo-banner">
-                  <span>ℹ️</span> Demo Mode - Using sample data
-                </div>
-              )}
-
-              {xeroStatus?.connected ? (
-                <div className="xero-connected">
-                  <div className="status-badge success">
-                    <FiCheckCircle /> Connected
-                  </div>
-                  <button className="btn btn-xero" onClick={handleFetchXeroClients} disabled={loading}>
-                    {loading ? 'Loading...' : <><FiDownload /> Fetch Clients</>}
-                  </button>
-                  <button className="btn-link danger" onClick={handleDisconnectXero}>
-                    Disconnect
-                  </button>
-                </div>
-              ) : (
-                <div className="xero-buttons">
-                  <button className="btn btn-xero" onClick={() => handleConnectXero(false)} disabled={loading}>
-                    {loading ? 'Connecting...' : <><FiLink /> Connect to Xero</>}
-                  </button>
-                  <button className="btn btn-outline-xero" onClick={() => handleConnectXero(true)} disabled={loading}>
-                    <FiFileText /> Try Demo Mode
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="card">
-              <h3>How Xero Integration Works</h3>
-              <div className="steps">
-                <div className="step">
-                  <div className="step-number">1</div>
-                  <div className="step-content">
-                    <strong>Connect Your Xero Account</strong>
-                    <p>Securely link your Xero Practice Manager</p>
-                  </div>
-                </div>
-                <div className="step">
-                  <div className="step-number">2</div>
-                  <div className="step-content">
-                    <strong>Fetch Client Data</strong>
-                    <p>Import client contacts and enter their profit figures</p>
-                  </div>
-                </div>
-                <div className="step">
-                  <div className="step-number">3</div>
-                  <div className="step-content">
-                    <strong>Calculate & Email</strong>
-                    <p>Generate tax calculations and send to clients</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {taxBrackets && (
-              <div className="card tax-info-card">
-                <h3>Tax Year {taxBrackets.tax_year}</h3>
-                <p>Income Tax + ACC Earners' Levy ({taxBrackets.acc_levy.rate})</p>
-              </div>
-            )}
-          </div>
+          <XeroTab
+            xeroStatus={xeroStatus}
+            loading={loading}
+            taxBrackets={taxBrackets}
+            onConnectXero={handleConnectXero}
+            onDisconnectXero={handleDisconnectXero}
+            onFetchClients={handleFetchXeroClients}
+          />
         )}
 
-        {/* Upload Tab */}
         {activeTab === 'upload' && (
-          <div className="tab-content">
-            <div className="card">
-              <h2>Upload Client Data</h2>
-              <p className="text-gray">
-                Download the Excel template, fill in your client data, then upload to calculate taxes.
-              </p>
-
-              <button className="btn btn-outline" onClick={handleDownloadTemplate}>
-                <FiDownload /> Download Excel Template
-              </button>
-
-              <div className="divider"></div>
-
-              <label className="btn btn-primary upload-btn">
-                <FiUploadCloud /> Upload Excel File
-                <input 
-                  type="file" 
-                  accept=".xlsx,.xls" 
-                  onChange={handleFileUpload}
-                  style={{ display: 'none' }}
-                />
-              </label>
-
-              <p className="hint">Supported formats: .xlsx, .xls</p>
-            </div>
-          </div>
+          <ExcelTab
+            onDownloadTemplate={handleDownloadTemplate}
+            onFileUpload={handleFileUpload}
+          />
         )}
 
-        {/* Manual Tab */}
         {activeTab === 'manual' && (
-          <div className="tab-content">
-            <div className="card">
-              <h2>Manual Entry</h2>
-              
-              <div className="form-group">
-                <label>Client Name</label>
-                <input
-                  type="text"
-                  placeholder="Enter client's full name"
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Client Email</label>
-                <input
-                  type="email"
-                  placeholder="client@example.com"
-                  value={clientEmail}
-                  onChange={(e) => setClientEmail(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label>Annual Profit (NZD)</label>
-                <div className="input-with-prefix">
-                  <span className="prefix">$</span>
-                  <input
-                    type="number"
-                    placeholder="0.00"
-                    value={profit}
-                    onChange={(e) => setProfit(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <button 
-                className="btn btn-primary" 
-                onClick={handleManualCalculate}
-                disabled={loading}
-              >
-                {loading ? 'Calculating...' : <><FiHash /> Calculate Tax</>}
-              </button>
-            </div>
-
-            {selectedCalculation && (
-              <div className="card result-card">
-                <h3>Latest Calculation</h3>
-                <p className="client-name">{selectedCalculation.client_name}</p>
-                
-                <div className="result-grid">
-                  <div className="result-item">
-                    <span className="label">Profit</span>
-                    <span className="value">{formatCurrency(selectedCalculation.profit)}</span>
-                  </div>
-                  <div className="result-item">
-                    <span className="label">Income Tax</span>
-                    <span className="value danger">{formatCurrency(selectedCalculation.income_tax)}</span>
-                  </div>
-                  <div className="result-item">
-                    <span className="label">ACC Levy</span>
-                    <span className="value danger">{formatCurrency(selectedCalculation.acc_levy)}</span>
-                  </div>
-                  <div className="result-item">
-                    <span className="label">After Tax</span>
-                    <span className="value success">{formatCurrency(selectedCalculation.after_tax_income)}</span>
-                  </div>
-                </div>
-
-                <button className="btn btn-outlook" onClick={() => handleEmailPreview(selectedCalculation)}>
-                  <FiMail /> Preview & Send Email
-                </button>
-              </div>
-            )}
-          </div>
+          <ManualTab
+            loading={loading}
+            setLoading={setLoading}
+            onCalculationComplete={handleCalculationComplete}
+            selectedCalculation={selectedCalculation}
+            onEmailPreview={handleEmailPreview}
+          />
         )}
 
-        {/* History Tab */}
         {activeTab === 'history' && (
-          <div className="tab-content">
-            {calculations.length > 0 && (
-              <div className="bulk-actions">
-                <button className="btn-link" onClick={selectAllForEmail}>
-                  <input 
-                    type="checkbox" 
-                    checked={selectedForEmail.size === calculations.filter(c => !c.email_sent).length && calculations.filter(c => !c.email_sent).length > 0}
-                    readOnly
-                  />
-                  Select All Unsent
-                </button>
-                {selectedForEmail.size > 0 && (
-                  <button className="btn btn-outlook btn-sm" onClick={handleSendBulkEmails}>
-                    <FiSend /> Send ({selectedForEmail.size})
-                  </button>
-                )}
-              </div>
-            )}
-
-            {calculations.length === 0 ? (
-              <div className="empty-state">
-                <FiFileText size={48} />
-                <h3>No calculations yet</h3>
-                <p>Import from Xero or upload Excel</p>
-              </div>
-            ) : (
-              <div className="calculations-list">
-                {calculations.map((calc) => (
-                  <div key={calc.id} className="calculation-card">
-                    <div className="calc-header">
-                      <div className="checkbox-wrapper">
-                        <input
-                          type="checkbox"
-                          checked={calc.email_sent || selectedForEmail.has(calc.id)}
-                          disabled={calc.email_sent}
-                          onChange={() => !calc.email_sent && toggleEmailSelection(calc.id)}
-                        />
-                      </div>
-                      <div className="client-info">
-                        <strong>{calc.client_name}</strong>
-                        <span>{calc.client_email}</span>
-                      </div>
-                      {calc.email_sent && (
-                        <span className="badge success">Sent</span>
-                      )}
-                    </div>
-
-                    <div className="calc-details">
-                      <div className="detail-row">
-                        <span>Profit:</span>
-                        <span>{formatCurrency(calc.profit)}</span>
-                      </div>
-                      <div className="detail-row">
-                        <span>Total Tax:</span>
-                        <span className="danger">{formatCurrency(calc.total_deductions)}</span>
-                      </div>
-                      <div className="detail-row">
-                        <span>After Tax:</span>
-                        <span className="success">{formatCurrency(calc.after_tax_income)}</span>
-                      </div>
-                    </div>
-
-                    <div className="calc-footer">
-                      <span className="date">{formatDate(calc.created_at)}</span>
-                      <div className="actions">
-                        <button className="btn-icon" onClick={() => handleEmailPreview(calc)}>
-                          <FiMail />
-                        </button>
-                        <button className="btn-icon danger" onClick={() => handleDeleteCalculation(calc.id)}>
-                          <FiTrash2 />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          <HistoryTab
+            calculations={calculations}
+            selectedForEmail={selectedForEmail}
+            onToggleEmailSelection={toggleEmailSelection}
+            onSelectAllForEmail={selectAllForEmail}
+            onSendBulkEmails={handleSendBulkEmails}
+            onEmailPreview={handleEmailPreview}
+            onDeleteCalculation={handleDeleteCalculation}
+          />
         )}
       </main>
 
-      {/* Xero Clients Modal */}
-      {showXeroClientsModal && (
-        <div className="modal-overlay" onClick={() => setShowXeroClientsModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Xero Clients</h2>
-              <button className="btn-icon" onClick={() => setShowXeroClientsModal(false)}>
-                <FiX />
-              </button>
-            </div>
+      <XeroClientsModal
+        show={showXeroClientsModal}
+        onClose={() => setShowXeroClientsModal(false)}
+        clients={xeroClients}
+        setClients={setXeroClients}
+        selectedClients={selectedXeroClients}
+        onToggleSelection={toggleXeroClientSelection}
+        onSelectAll={selectAllXeroClients}
+        onImport={handleImportXeroClients}
+        loading={loading}
+      />
 
-            <div className="modal-actions">
-              <button className="btn-link" onClick={selectAllXeroClients}>
-                <input 
-                  type="checkbox" 
-                  checked={selectedXeroClients.size === xeroClients.length}
-                  readOnly
-                />
-                Select All ({xeroClients.length})
-              </button>
-              {selectedXeroClients.size > 0 && (
-                <button className="btn btn-primary btn-sm" onClick={handleImportXeroClients} disabled={loading}>
-                  {loading ? 'Importing...' : <><FiCheckCircle /> Calculate ({selectedXeroClients.size})</>}
-                </button>
-              )}
-            </div>
+      <UploadPreviewModal
+        show={showUploadPreview}
+        onClose={() => setShowUploadPreview(false)}
+        data={uploadedData}
+        onProcess={handleProcessUpload}
+        loading={loading}
+      />
 
-            <div className="modal-content">
-              {xeroClients.map((client) => (
-                <div 
-                  key={client.id} 
-                  className={`xero-client-card ${selectedXeroClients.has(client.id) ? 'selected' : ''}`}
-                  onClick={() => toggleXeroClientSelection(client.id)}
-                >
-                  <div className="xero-client-header">
-                    <input 
-                      type="checkbox" 
-                      checked={selectedXeroClients.has(client.id)}
-                      readOnly
-                    />
-                    <div className="xero-client-info">
-                      <strong>{client.name}</strong>
-                      <span>{client.email || 'No email'}</span>
-                    </div>
-                    <span className="industry-badge">{client.industry}</span>
-                  </div>
-                  <div className="xero-client-profit-input" onClick={(e) => e.stopPropagation()}>
-                    <label>Annual Profit (NZD):</label>
-                    <div className="input-with-prefix small">
-                      <span className="prefix">$</span>
-                      <input
-                        type="number"
-                        placeholder="Enter profit"
-                        value={client.financials?.profit || ''}
-                        onChange={(e) => {
-                          const newClients = xeroClients.map(c => 
-                            c.id === client.id 
-                              ? {...c, financials: {...c.financials, profit: parseFloat(e.target.value) || 0}}
-                              : c
-                          );
-                          setXeroClients(newClients);
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Upload Preview Modal */}
-      {showUploadPreview && (
-        <div className="modal-overlay" onClick={() => setShowUploadPreview(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Upload Preview</h2>
-              <button className="btn-icon" onClick={() => setShowUploadPreview(false)}>
-                <FiX />
-              </button>
-            </div>
-
-            <div className="modal-content">
-              <p className="preview-count">{uploadedData.length} client(s) found</p>
-              
-              {uploadedData.map((client, index) => (
-                <div key={index} className="preview-item">
-                  <strong>{client.client_name}</strong>
-                  <span>{client.client_email}</span>
-                  <span className="profit">{formatCurrency(client.profit)}</span>
-                </div>
-              ))}
-
-              <button 
-                className="btn btn-primary" 
-                onClick={handleProcessUpload}
-                disabled={loading}
-              >
-                {loading ? 'Processing...' : <><FiCheckCircle /> Calculate All Taxes</>}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Email Preview Modal */}
-      {showEmailModal && emailPreview && (
-        <div className="modal-overlay" onClick={() => setShowEmailModal(false)}>
-          <div className="modal" onClick={e => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Email Preview</h2>
-              <button className="btn-icon" onClick={() => setShowEmailModal(false)}>
-                <FiX />
-              </button>
-            </div>
-
-            <div className="modal-content">
-              <div className="email-header-row">
-                <span className="label">To:</span>
-                <span>{emailPreview.to_name} ({emailPreview.to})</span>
-              </div>
-              <div className="email-header-row">
-                <span className="label">Subject:</span>
-                <span>{emailPreview.subject}</span>
-              </div>
-
-              <div className="email-body">
-                <h4>Email Content:</h4>
-                <div className="email-preview-box">
-                  <pre>{emailPreview.body_text}</pre>
-                </div>
-              </div>
-
-              <div className={`email-status-notice ${emailStatus?.configured ? 'success' : 'warning'}`}>
-                {emailStatus?.configured 
-                  ? `✓ Email will be sent from: ${emailStatus.from_address}`
-                  : '⚠ Email sending is not configured'
-                }
-              </div>
-
-              <button 
-                className="btn btn-outlook" 
-                onClick={handleSendEmail}
-                disabled={loading}
-              >
-                {loading ? 'Sending...' : <><FiSend /> Send Email</>}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <EmailPreviewModal
+        show={showEmailModal}
+        onClose={() => setShowEmailModal(false)}
+        preview={emailPreview}
+        emailStatus={emailStatus}
+        onSend={handleSendEmail}
+        loading={loading}
+      />
     </div>
   );
 }

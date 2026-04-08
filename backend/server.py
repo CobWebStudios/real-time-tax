@@ -158,6 +158,55 @@ xero_connection_state = {
 }
 
 # Helper functions for Xero OAuth2
+# Helper functions for Xero OAuth2
+async def save_xero_tokens_to_db():
+    """Save Xero tokens to MongoDB for persistence across restarts."""
+    token_data = {
+        "key": "xero_oauth_tokens",
+        "access_token": xero_tokens.get("access_token"),
+        "refresh_token": xero_tokens.get("refresh_token"),
+        "expires_at": xero_tokens["expires_at"].isoformat() if xero_tokens.get("expires_at") else None,
+        "tenant_id": xero_tokens.get("tenant_id") or xero_connection_state.get("tenant_id"),
+        "organisation_name": xero_tokens.get("organisation_name") or xero_connection_state.get("organisation_name"),
+        "connected": xero_connection_state.get("connected", False),
+        "is_demo": xero_connection_state.get("is_demo", False),
+        "connected_at": xero_connection_state.get("connected_at"),
+        "updated_at": datetime.utcnow().isoformat()
+    }
+    await db.xero_tokens.update_one(
+        {"key": "xero_oauth_tokens"},
+        {"$set": token_data},
+        upsert=True
+    )
+    logging.info("Xero tokens saved to database")
+
+async def load_xero_tokens_from_db():
+    """Load Xero tokens from MongoDB on startup."""
+    global xero_tokens, xero_connection_state
+
+    stored = await db.xero_tokens.find_one({"key": "xero_oauth_tokens"})
+    if stored and (stored.get("access_token") or stored.get("connected")):
+        xero_tokens["access_token"] = stored.get("access_token")
+        xero_tokens["refresh_token"] = stored.get("refresh_token")
+        xero_tokens["expires_at"] = datetime.fromisoformat(stored["expires_at"]) if stored.get("expires_at") else None
+        xero_tokens["tenant_id"] = stored.get("tenant_id")
+        xero_tokens["organisation_name"] = stored.get("organisation_name")
+
+        xero_connection_state["connected"] = stored.get("connected", False)
+        xero_connection_state["organisation_name"] = stored.get("organisation_name")
+        xero_connection_state["tenant_id"] = stored.get("tenant_id")
+        xero_connection_state["connected_at"] = stored.get("connected_at")
+        xero_connection_state["is_demo"] = stored.get("is_demo", False)
+
+        logging.info(f"Loaded Xero tokens from DB: {xero_tokens.get('organisation_name')} (demo={xero_connection_state.get('is_demo')})")
+        return True
+    return False
+
+async def clear_xero_tokens_from_db():
+    """Clear Xero tokens from MongoDB."""
+    await db.xero_tokens.delete_one({"key": "xero_oauth_tokens"})
+    logging.info("Xero tokens cleared from database")
+
 async def refresh_xero_token():
     """Refresh the Xero access token using the refresh token."""
     global xero_tokens
@@ -185,6 +234,7 @@ async def refresh_xero_token():
             xero_tokens["access_token"] = token_data["access_token"]
             xero_tokens["refresh_token"] = token_data.get("refresh_token", xero_tokens["refresh_token"])
             xero_tokens["expires_at"] = datetime.utcnow() + timedelta(seconds=token_data.get("expires_in", 1800))
+            await save_xero_tokens_to_db()
             return True
     
     return False
@@ -944,6 +994,7 @@ async def xero_callback(code: str = Query(None), state: str = Query(None), error
                     xero_connection_state["is_demo"] = False
             
             logging.info(f"Successfully connected to Xero: {xero_tokens.get('organisation_name')}")
+            await save_xero_tokens_to_db()
             return RedirectResponse(url="https://real-time-tax.preview.emergentagent.com?xero_success=true")
             
     except Exception as e:
@@ -964,7 +1015,9 @@ async def connect_xero(use_demo: bool = False):
         xero_connection_state["tenant_id"] = "demo-tenant-" + str(uuid.uuid4())[:8]
         xero_connection_state["connected_at"] = datetime.utcnow().isoformat()
         xero_connection_state["is_demo"] = True
-        
+
+        await save_xero_tokens_to_db()
+
         return {
             "success": True,
             "message": "Connected to Xero (Demo Mode)",
@@ -1015,7 +1068,9 @@ async def disconnect_xero():
         "connected_at": None,
         "is_demo": False
     }
-    
+
+    await clear_xero_tokens_from_db()
+
     return {
         "success": True,
         "message": "Disconnected from Xero"
@@ -1242,6 +1297,18 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+
+@app.on_event("startup")
+async def startup_load_xero_tokens():
+    """Load Xero tokens from database on application startup."""
+    try:
+        loaded = await load_xero_tokens_from_db()
+        if loaded:
+            logging.info("Xero connection restored from database")
+        else:
+            logging.info("No stored Xero tokens found")
+    except Exception as e:
+        logging.error(f"Error loading Xero tokens on startup: {e}")
 
 @app.on_event("shutdown")
 async def shutdown_db_client():
