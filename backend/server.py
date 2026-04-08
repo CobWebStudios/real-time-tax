@@ -456,7 +456,7 @@ def calculate_full_tax(profit: float) -> TaxCalculationResult:
 
 def generate_email_content(record: dict) -> EmailPreviewResponse:
     """Generate email content for tax calculation."""
-    subject = f"Your Tax Calculation for {record['tax_year']} - {record['client_name']}"
+    subject = f"Your Tax Summary for {record['tax_year']} - Here's What You Need to Know"
     
     provisional_tax = record.get('provisional_tax', 0) or 0
     withholding_tax = record.get('withholding_tax', 0) or 0
@@ -466,44 +466,56 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     
     # Build tax paid rows for HTML email
     tax_paid_html = ""
+    tax_due_callout = ""
     if has_tax_paid:
         if provisional_tax > 0:
             tax_paid_html += f"""
                 <tr style="background: #e3f2fd;">
-                    <td style="padding: 12px; color: #333; font-weight: bold; border: 1px solid #e0e0e0;">Less: Provisional Tax Paid</td>
+                    <td style="padding: 12px; color: #333; font-weight: bold; border: 1px solid #e0e0e0;">Provisional Tax Already Paid</td>
                     <td style="padding: 12px; color: #1565c0; text-align: right; font-size: 16px; border: 1px solid #e0e0e0;">-NZ${provisional_tax:,.2f}</td>
                 </tr>"""
         if withholding_tax > 0:
             tax_paid_html += f"""
                 <tr style="background: #e3f2fd;">
-                    <td style="padding: 12px; color: #333; font-weight: bold; border: 1px solid #e0e0e0;">Less: Withholding Tax (RWT)</td>
+                    <td style="padding: 12px; color: #333; font-weight: bold; border: 1px solid #e0e0e0;">Withholding Tax (RWT) Already Paid</td>
                     <td style="padding: 12px; color: #1565c0; text-align: right; font-size: 16px; border: 1px solid #e0e0e0;">-NZ${withholding_tax:,.2f}</td>
                 </tr>"""
         
-        residual_color = "#dc3545" if residual_tax > 0 else "#28a745"
-        residual_label = "Residual Tax to Pay" if residual_tax > 0 else "Tax Refund Due"
-        tax_paid_html += f"""
-                <tr style="background: {residual_color};">
-                    <td style="padding: 15px; color: white; font-weight: bold;">{residual_label}</td>
-                    <td style="padding: 15px; color: white; text-align: right; font-size: 18px;">NZ${abs(residual_tax):,.2f}</td>
+        if residual_tax > 0:
+            tax_paid_html += f"""
+                <tr style="background: #dc3545;">
+                    <td style="padding: 15px; color: white; font-weight: bold;">Tax Still Due As Of Today</td>
+                    <td style="padding: 15px; color: white; text-align: right; font-size: 20px; font-weight: bold;">NZ${residual_tax:,.2f}</td>
+                </tr>"""
+            tax_due_callout = f"""
+            <div style="background: #fce4ec; border: 2px solid #ef5350; border-radius: 10px; padding: 20px; margin: 20px 0; text-align: center;">
+                <p style="color: #c62828; font-size: 14px; margin: 0 0 5px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Tax Still Due As Of Today</p>
+                <p style="color: #b71c1c; font-size: 32px; font-weight: bold; margin: 0;">NZ${residual_tax:,.2f}</p>
+                <p style="color: #c62828; font-size: 13px; margin: 10px 0 0 0;">Please set this amount aside and do not treat it as spending money.</p>
+            </div>"""
+        else:
+            tax_paid_html += f"""
+                <tr style="background: #28a745;">
+                    <td style="padding: 15px; color: white; font-weight: bold;">Tax Refund Expected</td>
+                    <td style="padding: 15px; color: white; text-align: right; font-size: 20px; font-weight: bold;">NZ${abs(residual_tax):,.2f}</td>
                 </tr>"""
     
     body_html = f"""
     <html>
     <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
         <div style="background: linear-gradient(135deg, #1a5f2a 0%, #2d8a3e 100%); padding: 30px; border-radius: 10px 10px 0 0;">
-            <h1 style="color: white; margin: 0;">Tax Calculation Summary</h1>
+            <h1 style="color: white; margin: 0;">Your Tax Summary</h1>
             <p style="color: rgba(255,255,255,0.9); margin: 10px 0 0 0;">New Zealand Tax Year {record['tax_year']}</p>
         </div>
         
         <div style="background: #f9f9f9; padding: 30px; border: 1px solid #e0e0e0;">
-            <p style="font-size: 16px; color: #333;">Dear <strong>{record['client_name']}</strong>,</p>
+            <p style="font-size: 16px; color: #333;">Hi <strong>{record['client_name']}</strong>,</p>
             
-            <p style="color: #666;">Please find below your tax calculation based on the profit amount provided:</p>
+            <p style="color: #555; line-height: 1.6;">Here's a breakdown of your estimated tax position based on your annual profit. Please review this carefully to understand your tax obligations and what's truly available for you to spend.</p>
             
             <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
                 <tr style="background: #1a5f2a;">
-                    <td style="padding: 15px; color: white; font-weight: bold;">Annual Profit</td>
+                    <td style="padding: 15px; color: white; font-weight: bold;">Your Annual Profit</td>
                     <td style="padding: 15px; color: white; text-align: right; font-size: 18px;">NZ${record['profit']:,.2f}</td>
                 </tr>
                 <tr style="background: #e8f5e9;">
@@ -515,35 +527,36 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                     <td style="padding: 12px; color: #dc3545; text-align: right; font-size: 16px; border: 1px solid #e0e0e0;">NZ${record['acc_levy']:,.2f}</td>
                 </tr>
                 <tr style="background: #dc3545;">
-                    <td style="padding: 15px; color: white; font-weight: bold;">Total Deductions</td>
+                    <td style="padding: 15px; color: white; font-weight: bold;">Total Tax & Levies</td>
                     <td style="padding: 15px; color: white; text-align: right; font-size: 18px;">NZ${record['total_deductions']:,.2f}</td>
                 </tr>{tax_paid_html}
-                <tr style="background: #28a745;">
-                    <td style="padding: 15px; color: white; font-weight: bold;">After-Tax Income</td>
-                    <td style="padding: 15px; color: white; text-align: right; font-size: 18px;">NZ${record['after_tax_income']:,.2f}</td>
-                </tr>
-                <tr style="background: #fff;">
-                    <td style="padding: 12px; color: #333; font-weight: bold; border: 1px solid #e0e0e0;">Effective Rate (Tax + ACC)</td>
-                    <td style="padding: 12px; color: #1a5f2a; text-align: right; font-size: 18px; font-weight: bold; border: 1px solid #e0e0e0;">{record['effective_rate']:.2f}%</td>
-                </tr>
             </table>
             
+            {tax_due_callout}
+            
+            <div style="background: #e8f5e9; border: 2px solid #66bb6a; border-radius: 10px; padding: 20px; margin: 20px 0; text-align: center;">
+                <p style="color: #2e7d32; font-size: 14px; margin: 0 0 5px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Your Spending Money</p>
+                <p style="color: #1b5e20; font-size: 32px; font-weight: bold; margin: 0;">NZ${record['after_tax_income']:,.2f}</p>
+                <p style="color: #388e3c; font-size: 13px; margin: 10px 0 0 0;">This is what's truly yours after all taxes and levies. Effective tax rate: {record['effective_rate']:.1f}%</p>
+            </div>
+            
             <div style="background: #fff3cd; border-radius: 8px; padding: 15px; margin-top: 20px;">
-                <p style="color: #856404; font-size: 13px; margin: 0;">
-                    <strong>Note:</strong> ACC Earners' Levy is calculated at $1.45 per $100 of liable earnings (max $152,790).
-                    This covers non-work related injuries.
+                <p style="color: #856404; font-size: 13px; margin: 0; line-height: 1.5;">
+                    <strong>A friendly reminder:</strong> Your profit is not the same as your spending money. Please make sure you've set aside enough to cover your tax obligations before making large purchases or commitments. 
+                    If you have any questions about your tax position, don't hesitate to reach out.
                 </p>
             </div>
             
-            <p style="color: #666; font-size: 14px; margin-top: 20px;">
-                This calculation is based on the New Zealand individual tax rates for the {record['tax_year']} tax year.
-                Please consult with a qualified tax professional for personalized advice.
-            </p>
+            <div style="background: #f5f5f5; border-radius: 8px; padding: 12px; margin-top: 12px;">
+                <p style="color: #888; font-size: 11px; margin: 0;">
+                    ACC Earners' Levy: $1.45 per $100 of liable earnings (max $152,790). This covers non-work related injuries.
+                </p>
+            </div>
         </div>
         
         <div style="background: #333; padding: 20px; border-radius: 0 0 10px 10px; text-align: center;">
             <p style="color: #999; margin: 0; font-size: 12px;">NZ Taxation | info@nztaxation.nz</p>
-            <p style="color: #666; margin: 5px 0 0 0; font-size: 11px;">For official tax advice, please consult IRD or a tax professional.</p>
+            <p style="color: #666; margin: 5px 0 0 0; font-size: 11px;">This is an estimate only. For official tax advice, please consult IRD or a tax professional.</p>
         </div>
     </body>
     </html>
@@ -553,32 +566,37 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     tax_paid_text = ""
     if has_tax_paid:
         if provisional_tax > 0:
-            tax_paid_text += f"\nLess: Provisional Tax Paid: -NZ${provisional_tax:,.2f}"
+            tax_paid_text += f"\nProvisional Tax Already Paid: -NZ${provisional_tax:,.2f}"
         if withholding_tax > 0:
-            tax_paid_text += f"\nLess: Withholding Tax (RWT): -NZ${withholding_tax:,.2f}"
-        residual_label = "Residual Tax to Pay" if residual_tax > 0 else "Tax Refund Due"
-        tax_paid_text += f"\n{residual_label}: NZ${abs(residual_tax):,.2f}"
+            tax_paid_text += f"\nWithholding Tax (RWT) Already Paid: -NZ${withholding_tax:,.2f}"
+        if residual_tax > 0:
+            tax_paid_text += f"\n\n>> TAX STILL DUE AS OF TODAY: NZ${residual_tax:,.2f} <<"
+            tax_paid_text += f"\n   Please set this amount aside - it is NOT spending money."
+        else:
+            tax_paid_text += f"\nTax Refund Expected: NZ${abs(residual_tax):,.2f}"
     
-    body_text = f"""Tax Calculation Summary - New Zealand Tax Year {record['tax_year']}
+    body_text = f"""Your Tax Summary - New Zealand Tax Year {record['tax_year']}
 
-Dear {record['client_name']},
+Hi {record['client_name']},
 
-Please find below your tax calculation based on the profit amount provided:
+Here's a breakdown of your estimated tax position based on your annual profit.
 
-Annual Profit: NZ${record['profit']:,.2f}
+Your Annual Profit: NZ${record['profit']:,.2f}
 Income Tax: NZ${record['income_tax']:,.2f}
 ACC Earners' Levy: NZ${record['acc_levy']:,.2f}
-Total Deductions: NZ${record['total_deductions']:,.2f}{tax_paid_text}
-After-Tax Income: NZ${record['after_tax_income']:,.2f}
-Effective Rate (Tax + ACC): {record['effective_rate']:.2f}%
+Total Tax & Levies: NZ${record['total_deductions']:,.2f}{tax_paid_text}
 
-Note: ACC Earners' Levy is calculated at $1.45 per $100 of liable earnings (max $152,790).
+YOUR SPENDING MONEY: NZ${record['after_tax_income']:,.2f}
+This is what's truly yours after all taxes and levies.
+Effective tax rate: {record['effective_rate']:.1f}%
 
-This calculation is based on the New Zealand individual tax rates for the {record['tax_year']} tax year.
-Please consult with a qualified tax professional for personalized advice.
+A friendly reminder: Your profit is not the same as your spending money.
+Please make sure you've set aside enough to cover your tax obligations
+before making large purchases or commitments.
 
 ---
 NZ Taxation | info@nztaxation.nz
+This is an estimate only. For official tax advice, please consult IRD or a tax professional.
 """
     
     return EmailPreviewResponse(

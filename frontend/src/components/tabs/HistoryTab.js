@@ -67,29 +67,29 @@ function HistoryTab({
 
               <div className="calc-details">
                 <div className="detail-row">
-                  <span>Profit:</span>
+                  <span>Annual Profit:</span>
                   <span>{formatCurrency(calc.profit)}</span>
                 </div>
                 <div className="detail-row">
-                  <span>Total Tax:</span>
+                  <span>Total Tax & Levies:</span>
                   <span className="danger">{formatCurrency(calc.total_deductions)}</span>
                 </div>
                 {calc.total_tax_paid > 0 && (
                   <>
                     <div className="detail-row">
-                      <span>Tax Paid:</span>
+                      <span>Tax Already Paid:</span>
                       <span style={{ color: '#1565c0' }}>-{formatCurrency(calc.total_tax_paid)}</span>
                     </div>
-                    <div className="detail-row">
-                      <span>{calc.residual_tax > 0 ? 'Residual Tax:' : 'Refund Due:'}</span>
+                    <div className="detail-row" style={{ fontWeight: 600 }}>
+                      <span>{calc.residual_tax > 0 ? 'Tax Still Due:' : 'Refund Expected:'}</span>
                       <span className={calc.residual_tax > 0 ? 'danger' : 'success'}>
                         {formatCurrency(Math.abs(calc.residual_tax))}
                       </span>
                     </div>
                   </>
                 )}
-                <div className="detail-row">
-                  <span>After Tax:</span>
+                <div className="detail-row spending-row">
+                  <span>Spending Money:</span>
                   <span className="success">{formatCurrency(calc.after_tax_income)}</span>
                 </div>
               </div>

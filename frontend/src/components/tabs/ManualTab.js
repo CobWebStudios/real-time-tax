@@ -137,12 +137,12 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
 
       {selectedCalculation && (
         <div className="card result-card">
-          <h3>Latest Calculation</h3>
+          <h3>Tax Summary</h3>
           <p className="client-name">{selectedCalculation.client_name}</p>
 
           <div className="result-grid">
             <div className="result-item">
-              <span className="label">Profit</span>
+              <span className="label">Annual Profit</span>
               <span className="value">{formatCurrency(selectedCalculation.profit)}</span>
             </div>
             <div className="result-item">
@@ -150,11 +150,11 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
               <span className="value danger">{formatCurrency(selectedCalculation.income_tax)}</span>
             </div>
             <div className="result-item">
-              <span className="label">ACC Levy</span>
+              <span className="label">ACC Earners' Levy</span>
               <span className="value danger">{formatCurrency(selectedCalculation.acc_levy)}</span>
             </div>
             <div className="result-item highlight">
-              <span className="label">Total Tax</span>
+              <span className="label">Total Tax & Levies</span>
               <span className="value danger">{formatCurrency(selectedCalculation.total_deductions)}</span>
             </div>
           </div>
@@ -162,7 +162,7 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
           {hasTaxPaid && (
             <div className="tax-paid-results">
               <div className="tax-paid-divider">
-                <span>Taxes Already Paid</span>
+                <span>Tax Payments Made</span>
               </div>
               {selectedCalculation.provisional_tax > 0 && (
                 <div className="tax-paid-line">
@@ -172,13 +172,13 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
               )}
               {selectedCalculation.withholding_tax > 0 && (
                 <div className="tax-paid-line">
-                  <span>Withholding Tax (RWT)</span>
+                  <span>Withholding Tax (RWT) Paid</span>
                   <span className="credit">-{formatCurrency(selectedCalculation.withholding_tax)}</span>
                 </div>
               )}
               <div className={`residual-tax-box ${selectedCalculation.residual_tax > 0 ? 'to-pay' : 'refund'}`}>
                 <span className="residual-label">
-                  {selectedCalculation.residual_tax > 0 ? 'Residual Tax to Pay' : 'Tax Refund Due'}
+                  {selectedCalculation.residual_tax > 0 ? 'Tax Still Due As Of Today' : 'Tax Refund Expected'}
                 </span>
                 <span className="residual-amount">
                   {formatCurrency(Math.abs(selectedCalculation.residual_tax))}
@@ -187,11 +187,10 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
             </div>
           )}
 
-          <div className="result-grid" style={{ marginTop: '12px' }}>
-            <div className="result-item">
-              <span className="label">After Tax Income</span>
-              <span className="value success">{formatCurrency(selectedCalculation.after_tax_income)}</span>
-            </div>
+          <div className="spending-money-box">
+            <span className="spending-label">Your Spending Money</span>
+            <span className="spending-amount">{formatCurrency(selectedCalculation.after_tax_income)}</span>
+            <span className="spending-hint">This is what's yours after all taxes and levies</span>
           </div>
 
           <button className="btn btn-outlook" onClick={() => onEmailPreview(selectedCalculation)}>

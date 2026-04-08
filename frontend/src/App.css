@@ -1049,6 +1049,47 @@
   color: #2e7d32;
 }
 
+/* Spending Money Box */
+.spending-money-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px;
+  margin-top: 16px;
+  background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
+  border: 2px solid #66bb6a;
+  border-radius: 12px;
+  text-align: center;
+}
+
+.spending-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #2e7d32;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.spending-amount {
+  font-size: 32px;
+  font-weight: 800;
+  color: #1b5e20;
+  margin: 4px 0;
+}
+
+.spending-hint {
+  font-size: 12px;
+  color: #388e3c;
+}
+
+/* History spending row */
+.detail-row.spending-row {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed #ccc;
+  font-weight: 600;
+}
+
 .result-item.highlight {
   background: #fff3e0;
   border-radius: 8px;
