@@ -58,6 +58,11 @@ interface TaxBracketsData {
   };
 }
 
+interface EmailStatus {
+  configured: boolean;
+  from_address: string | null;
+}
+
 export default function TaxCalculator() {
   const [activeTab, setActiveTab] = useState<'upload' | 'manual' | 'history'>('upload');
   const [clientName, setClientName] = useState('');
@@ -73,11 +78,23 @@ export default function TaxCalculator() {
   const [uploadedData, setUploadedData] = useState<any[]>([]);
   const [showUploadPreview, setShowUploadPreview] = useState(false);
   const [selectedForEmail, setSelectedForEmail] = useState<Set<string>>(new Set());
+  const [emailStatus, setEmailStatus] = useState<EmailStatus | null>(null);
 
   useEffect(() => {
     fetchCalculations();
     fetchTaxBrackets();
+    fetchEmailStatus();
   }, []);
+
+  const fetchEmailStatus = async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/email-status`);
+      const data = await response.json();
+      setEmailStatus(data);
+    } catch (error) {
+      console.error('Error fetching email status:', error);
+    }
+  };
 
   const fetchTaxBrackets = async () => {
     try {
@@ -269,12 +286,14 @@ export default function TaxCalculator() {
 
       if (result.success) {
         Alert.alert(
-          'Email Sent (Mock)',
-          'The email preview has been generated. Configure Outlook integration for real email sending.',
+          'Email Sent',
+          `Email successfully sent to ${emailPreview?.to}`,
           [{ text: 'OK' }]
         );
         setShowEmailModal(false);
         fetchCalculations();
+      } else {
+        Alert.alert('Error', result.message || 'Failed to send email');
       }
     } catch (error) {
       Alert.alert('Error', 'Failed to send email');
@@ -309,12 +328,14 @@ export default function TaxCalculator() {
 
               if (result.success) {
                 Alert.alert(
-                  'Emails Sent (Mock)',
-                  `${result.sent_count} emails queued for sending. Configure Outlook for real email delivery.`,
+                  'Emails Sent',
+                  `Successfully sent ${result.sent_count} email(s)${result.failed_count > 0 ? `. ${result.failed_count} failed.` : ''}`,
                   [{ text: 'OK' }]
                 );
                 setSelectedForEmail(new Set());
                 fetchCalculations();
+              } else {
+                Alert.alert('Error', result.message || 'Failed to send emails');
               }
             } catch (error) {
               Alert.alert('Error', 'Failed to send bulk emails');
@@ -819,9 +840,12 @@ export default function TaxCalculator() {
                 </View>
 
                 <View style={styles.mockNotice}>
-                  <Ionicons name="information-circle" size={20} color="#856404" />
-                  <Text style={styles.mockNoticeText}>
-                    This is a MOCK email preview. Configure Microsoft Outlook integration to send real emails.
+                  <Ionicons name={emailStatus?.configured ? "checkmark-circle" : "information-circle"} size={20} color={emailStatus?.configured ? "#28a745" : "#856404"} />
+                  <Text style={[styles.mockNoticeText, emailStatus?.configured && { color: '#155724' }]}>
+                    {emailStatus?.configured 
+                      ? `Email will be sent from: ${emailStatus.from_address}`
+                      : "Email sending is not configured. Contact administrator."
+                    }
                   </Text>
                 </View>
 
@@ -835,7 +859,7 @@ export default function TaxCalculator() {
                   ) : (
                     <>
                       <Ionicons name="send" size={20} color="#fff" />
-                      <Text style={styles.sendEmailButtonText}>Send Email (Mock)</Text>
+                      <Text style={styles.sendEmailButtonText}>Send Email</Text>
                     </>
                   )}
                 </TouchableOpacity>

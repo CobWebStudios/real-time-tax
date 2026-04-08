@@ -12,6 +12,16 @@ import uuid
 from datetime import datetime
 import io
 
+# Microsoft Graph imports
+from azure.identity import ClientSecretCredential
+from msgraph import GraphServiceClient
+from msgraph.generated.models.message import Message
+from msgraph.generated.models.item_body import ItemBody
+from msgraph.generated.models.body_type import BodyType
+from msgraph.generated.models.recipient import Recipient
+from msgraph.generated.models.email_address import EmailAddress
+from msgraph.generated.users.item.send_mail.send_mail_post_request_body import SendMailPostRequestBody
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
@@ -19,6 +29,26 @@ load_dotenv(ROOT_DIR / '.env')
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
+
+# Azure/Microsoft Graph Configuration
+AZURE_CLIENT_ID = os.environ.get('AZURE_CLIENT_ID')
+AZURE_TENANT_ID = os.environ.get('AZURE_TENANT_ID')
+AZURE_CLIENT_SECRET = os.environ.get('AZURE_CLIENT_SECRET')
+EMAIL_FROM_ADDRESS = os.environ.get('EMAIL_FROM_ADDRESS')
+
+# Initialize Microsoft Graph Client
+graph_client = None
+if AZURE_CLIENT_ID and AZURE_TENANT_ID and AZURE_CLIENT_SECRET:
+    try:
+        credential = ClientSecretCredential(
+            tenant_id=AZURE_TENANT_ID,
+            client_id=AZURE_CLIENT_ID,
+            client_secret=AZURE_CLIENT_SECRET
+        )
+        graph_client = GraphServiceClient(credential)
+        logging.info("Microsoft Graph client initialized successfully")
+    except Exception as e:
+        logging.error(f"Failed to initialize Microsoft Graph client: {e}")
 
 # Create the main app
 app = FastAPI(title="NZ Tax Calculator API")
@@ -43,8 +73,8 @@ TAX_BRACKETS_2025_2026 = {
 # ACC Levy Rates for 2025/2026
 ACC_RATES_2025_2026 = {
     "year": "2025/2026",
-    "earners_levy_rate": 1.45,  # $1.45 per $100 of earnings
-    "max_liable_earnings": 152790,  # Maximum earnings threshold
+    "earners_levy_rate": 1.45,
+    "max_liable_earnings": 152790,
     "description": "ACC Earners' Levy covers non-work injuries"
 }
 
@@ -73,16 +103,6 @@ class TaxCalculationResult(BaseModel):
 
 class TaxCalculationRequest(BaseModel):
     profit: float = Field(..., gt=0, description="Annual profit in NZD")
-
-class ClientCalculation(BaseModel):
-    client_name: str
-    client_email: str
-    profit: float
-    income_tax: float
-    acc_levy: float
-    total_deductions: float
-    after_tax_income: float
-    effective_rate: float
 
 class BulkCalculationRequest(BaseModel):
     clients: List[dict]
@@ -131,7 +151,7 @@ def calculate_income_tax(profit: float) -> tuple:
             taxable_in_bracket = max(0, bracket_ceiling - min_income)
         
         if min_income > 0:
-            taxable_in_bracket += 1  # Include the threshold dollar
+            taxable_in_bracket += 1
         
         tax_in_bracket = taxable_in_bracket * rate
         total_tax += tax_in_bracket
@@ -234,7 +254,8 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
         </div>
         
         <div style="background: #333; padding: 20px; border-radius: 0 0 10px 10px; text-align: center;">
-            <p style="color: #999; margin: 0; font-size: 12px;">This is an automated tax calculation. For official tax advice, please consult IRD or a tax professional.</p>
+            <p style="color: #999; margin: 0; font-size: 12px;">NZ Taxation | info@nztaxation.nz</p>
+            <p style="color: #666; margin: 5px 0 0 0; font-size: 11px;">For official tax advice, please consult IRD or a tax professional.</p>
         </div>
     </body>
     </html>
@@ -257,6 +278,9 @@ Note: ACC Earners' Levy is calculated at $1.45 per $100 of liable earnings (max 
 
 This calculation is based on the New Zealand individual tax rates for the {record['tax_year']} tax year.
 Please consult with a qualified tax professional for personalized advice.
+
+---
+NZ Taxation | info@nztaxation.nz
 """
     
     return EmailPreviewResponse(
@@ -267,10 +291,74 @@ Please consult with a qualified tax professional for personalized advice.
         body_text=body_text
     )
 
+async def send_email_via_graph(to_email: str, to_name: str, subject: str, body_html: str) -> dict:
+    """Send email using Microsoft Graph API."""
+    global graph_client
+    
+    if not graph_client:
+        return {
+            "success": False,
+            "error": "Microsoft Graph client not configured",
+            "mock": True
+        }
+    
+    if not EMAIL_FROM_ADDRESS:
+        return {
+            "success": False,
+            "error": "Email from address not configured",
+            "mock": True
+        }
+    
+    try:
+        # Build message
+        message = Message()
+        message.subject = subject
+        
+        # Set body
+        body = ItemBody()
+        body.content_type = BodyType.Html
+        body.content = body_html
+        message.body = body
+        
+        # Set recipient
+        to_recipient = Recipient()
+        email_address = EmailAddress()
+        email_address.address = to_email
+        email_address.name = to_name
+        to_recipient.email_address = email_address
+        message.to_recipients = [to_recipient]
+        
+        # Create request body
+        request_body = SendMailPostRequestBody()
+        request_body.message = message
+        request_body.save_to_sent_items = True
+        
+        # Send email
+        await graph_client.users.by_user_id(EMAIL_FROM_ADDRESS).send_mail.post(request_body)
+        
+        logging.info(f"Email sent successfully to {to_email}")
+        return {
+            "success": True,
+            "message": f"Email sent to {to_email}",
+            "mock": False
+        }
+        
+    except Exception as e:
+        logging.error(f"Failed to send email to {to_email}: {str(e)}")
+        return {
+            "success": False,
+            "error": str(e),
+            "mock": False
+        }
+
 # API Routes
 @api_router.get("/")
 async def root():
-    return {"message": "NZ Tax Calculator API", "version": "2.0.0"}
+    return {
+        "message": "NZ Tax Calculator API",
+        "version": "2.0.0",
+        "email_configured": graph_client is not None
+    }
 
 @api_router.get("/tax-brackets")
 async def get_tax_brackets():
@@ -299,13 +387,11 @@ async def download_template():
     try:
         import openpyxl
         from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
-        from openpyxl.utils import get_column_letter
         
         wb = openpyxl.Workbook()
         ws = wb.active
         ws.title = "Client Tax Data"
         
-        # Styles
         header_font = Font(bold=True, color="FFFFFF", size=12)
         header_fill = PatternFill(start_color="1a5f2a", end_color="1a5f2a", fill_type="solid")
         border = Border(
@@ -315,7 +401,6 @@ async def download_template():
             bottom=Side(style='thin')
         )
         
-        # Headers
         headers = ["Client Name", "Client Email", "Annual Profit (NZD)"]
         for col, header in enumerate(headers, 1):
             cell = ws.cell(row=1, column=col, value=header)
@@ -324,7 +409,6 @@ async def download_template():
             cell.alignment = Alignment(horizontal='center')
             cell.border = border
         
-        # Sample data rows
         sample_data = [
             ["John Smith", "john.smith@example.com", 85000],
             ["Jane Doe", "jane.doe@example.com", 120000],
@@ -338,12 +422,10 @@ async def download_template():
                 if col_num == 3:
                     cell.number_format = '#,##0.00'
         
-        # Column widths
         ws.column_dimensions['A'].width = 25
         ws.column_dimensions['B'].width = 35
         ws.column_dimensions['C'].width = 22
         
-        # Add instructions sheet
         ws2 = wb.create_sheet("Instructions")
         instructions = [
             ["NZ Tax Calculator - Instructions"],
@@ -378,7 +460,6 @@ async def download_template():
         
         ws2.column_dimensions['A'].width = 60
         
-        # Save to BytesIO
         output = io.BytesIO()
         wb.save(output)
         output.seek(0)
@@ -474,49 +555,86 @@ async def get_email_preview(calculation_id: str):
 
 @api_router.post("/calculations/{calculation_id}/send-email")
 async def send_email(calculation_id: str):
-    """Send email to client (MOCK - returns preview instead of sending)."""
+    """Send email to client via Microsoft Outlook."""
     calculation = await db.calculations.find_one({"id": calculation_id})
     if not calculation:
         raise HTTPException(status_code=404, detail="Calculation not found")
     
     email_content = generate_email_content(calculation)
     
-    await db.calculations.update_one(
-        {"id": calculation_id},
-        {"$set": {"email_sent": True}}
+    # Send via Microsoft Graph
+    result = await send_email_via_graph(
+        to_email=email_content.to,
+        to_name=email_content.to_name,
+        subject=email_content.subject,
+        body_html=email_content.body_html
     )
     
+    if result["success"]:
+        await db.calculations.update_one(
+            {"id": calculation_id},
+            {"$set": {"email_sent": True}}
+        )
+    
     return {
-        "success": True,
-        "message": "Email sent successfully (MOCK)",
+        "success": result["success"],
+        "message": result.get("message", result.get("error", "Unknown error")),
         "email_preview": email_content.dict(),
-        "note": "This is a mock email. Configure Outlook integration for real email sending."
+        "is_mock": result.get("mock", False)
     }
 
 @api_router.post("/send-bulk-emails")
 async def send_bulk_emails(calculation_ids: List[str]):
-    """Send emails to multiple clients (MOCK)."""
+    """Send emails to multiple clients via Microsoft Outlook."""
     sent_count = 0
+    failed_count = 0
     errors = []
     
     for calc_id in calculation_ids:
         try:
             calculation = await db.calculations.find_one({"id": calc_id})
-            if calculation:
+            if not calculation:
+                errors.append({"id": calc_id, "error": "Not found"})
+                failed_count += 1
+                continue
+            
+            email_content = generate_email_content(calculation)
+            
+            result = await send_email_via_graph(
+                to_email=email_content.to,
+                to_name=email_content.to_name,
+                subject=email_content.subject,
+                body_html=email_content.body_html
+            )
+            
+            if result["success"]:
                 await db.calculations.update_one(
                     {"id": calc_id},
                     {"$set": {"email_sent": True}}
                 )
                 sent_count += 1
+            else:
+                errors.append({"id": calc_id, "error": result.get("error", "Unknown error")})
+                failed_count += 1
+                
         except Exception as e:
             errors.append({"id": calc_id, "error": str(e)})
+            failed_count += 1
     
     return {
-        "success": True,
-        "message": f"Sent {sent_count} emails (MOCK)",
+        "success": failed_count == 0,
+        "message": f"Sent {sent_count} email(s), {failed_count} failed",
         "sent_count": sent_count,
-        "errors": errors if errors else None,
-        "note": "This is a mock email. Configure Outlook integration for real email sending."
+        "failed_count": failed_count,
+        "errors": errors if errors else None
+    }
+
+@api_router.get("/email-status")
+async def get_email_status():
+    """Check if email sending is configured."""
+    return {
+        "configured": graph_client is not None,
+        "from_address": EMAIL_FROM_ADDRESS if EMAIL_FROM_ADDRESS else None
     }
 
 # Include the router in the main app
