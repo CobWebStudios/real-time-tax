@@ -171,15 +171,33 @@ function App() {
       return;
     }
 
+    // Get selected clients with their profit values
+    const clientsToImport = xeroClients
+      .filter(c => selectedXeroClients.has(c.id))
+      .map(c => ({
+        client_name: c.name,
+        client_email: c.email || '',
+        profit: c.financials?.profit || 0
+      }));
+
+    // Check if any selected client has zero profit
+    const clientsWithoutProfit = clientsToImport.filter(c => !c.profit || c.profit <= 0);
+    if (clientsWithoutProfit.length > 0) {
+      alert(`Please enter profit amounts for all selected clients.\n\nMissing: ${clientsWithoutProfit.map(c => c.client_name).join(', ')}`);
+      return;
+    }
+
     setLoading(true);
     try {
-      const response = await axios.post(`${API_URL}/xero/import-clients`, 
-        Array.from(selectedXeroClients)
-      );
+      const response = await axios.post(`${API_URL}/bulk-calculate`, {
+        clients: clientsToImport
+      });
+      
       if (response.data.success) {
-        alert(`Successfully imported ${response.data.imported_count} clients!`);
+        alert(`Successfully imported ${response.data.processed} clients and calculated their taxes!`);
         setShowXeroClientsModal(false);
         setSelectedXeroClients(new Set());
+        setXeroClients([]);
         fetchCalculations();
         setActiveTab('history');
       }
@@ -397,7 +415,7 @@ function App() {
       {/* Header */}
       <header className="header">
         <div className="header-content">
-          <h1>NZ Tax Calculator</h1>
+          <h1>NZTaxation Calculator</h1>
           <p>Income Tax + ACC Levies • 2025/2026</p>
         </div>
       </header>
@@ -446,7 +464,7 @@ function App() {
                   <h2>Xero Practice Manager</h2>
                   <p>{xeroStatus?.connected 
                     ? `Connected to ${xeroStatus.organisation_name}`
-                    : 'Import client profit data automatically'
+                    : 'Import client contacts and enter profit data'
                   }</p>
                 </div>
               </div>
@@ -495,7 +513,7 @@ function App() {
                   <div className="step-number">2</div>
                   <div className="step-content">
                     <strong>Fetch Client Data</strong>
-                    <p>Automatically retrieve client profit figures</p>
+                    <p>Import client contacts and enter their profit figures</p>
                   </div>
                 </div>
                 <div className="step">
@@ -752,22 +770,27 @@ function App() {
                     />
                     <div className="xero-client-info">
                       <strong>{client.name}</strong>
-                      <span>{client.email}</span>
+                      <span>{client.email || 'No email'}</span>
                     </div>
                     <span className="industry-badge">{client.industry}</span>
                   </div>
-                  <div className="xero-client-financials">
-                    <div>
-                      <span className="label">Revenue</span>
-                      <span>{formatCurrency(client.financials.revenue)}</span>
-                    </div>
-                    <div>
-                      <span className="label">Expenses</span>
-                      <span>{formatCurrency(client.financials.expenses)}</span>
-                    </div>
-                    <div>
-                      <span className="label">Profit</span>
-                      <span className="profit">{formatCurrency(client.financials.profit)}</span>
+                  <div className="xero-client-profit-input" onClick={(e) => e.stopPropagation()}>
+                    <label>Annual Profit (NZD):</label>
+                    <div className="input-with-prefix small">
+                      <span className="prefix">$</span>
+                      <input
+                        type="number"
+                        placeholder="Enter profit"
+                        value={client.financials?.profit || ''}
+                        onChange={(e) => {
+                          const newClients = xeroClients.map(c => 
+                            c.id === client.id 
+                              ? {...c, financials: {...c.financials, profit: parseFloat(e.target.value) || 0}}
+                              : c
+                          );
+                          setXeroClients(newClients);
+                        }}
+                      />
                     </div>
                   </div>
                 </div>

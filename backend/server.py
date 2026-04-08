@@ -255,7 +255,7 @@ if AZURE_CLIENT_ID and AZURE_TENANT_ID and AZURE_CLIENT_SECRET:
         logging.error(f"Failed to initialize Microsoft Graph client: {e}")
 
 # Create the main app
-app = FastAPI(title="NZ Tax Calculator API")
+app = FastAPI(title="NZTaxation Calculator API")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -559,7 +559,7 @@ async def send_email_via_graph(to_email: str, to_name: str, subject: str, body_h
 @api_router.get("/")
 async def root():
     return {
-        "message": "NZ Tax Calculator API",
+        "message": "NZTaxation Calculator API",
         "version": "2.0.0",
         "email_configured": graph_client is not None
     }
@@ -632,7 +632,7 @@ async def download_template():
         
         ws2 = wb.create_sheet("Instructions")
         instructions = [
-            ["NZ Tax Calculator - Instructions"],
+            ["NZTaxation Calculator - Instructions"],
             [""],
             ["How to use this template:"],
             ["1. Fill in client details in the 'Client Tax Data' sheet"],
