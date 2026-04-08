@@ -1061,10 +1061,10 @@ async def get_xero_clients():
     
     try:
         # Try to get contacts from Xero Accounting API
+        # Fetch all contacts, not just customers
         response = await make_xero_request(
             "GET",
-            "https://api.xero.com/api.xro/2.0/Contacts",
-            params={"where": "IsCustomer==true"}
+            "https://api.xero.com/api.xro/2.0/Contacts"
         )
         
         logging.info(f"Xero API response status: {response.status_code}")
