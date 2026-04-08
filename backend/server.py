@@ -21,8 +21,118 @@ from msgraph.generated.models.body_type import BodyType
 from msgraph.generated.models.recipient import Recipient
 from msgraph.generated.models.email_address import EmailAddress
 from msgraph.generated.users.item.send_mail.send_mail_post_request_body import SendMailPostRequestBody
+import random
 
 ROOT_DIR = Path(__file__).parent
+
+# ==================== XERO MOCK DATA ====================
+# This simulates data that would come from Xero Practice Manager API
+MOCK_XERO_CLIENTS = [
+    {
+        "id": "xero-001",
+        "name": "Auckland Construction Ltd",
+        "email": "accounts@aucklandconstruction.co.nz",
+        "contact_name": "Mike Thompson",
+        "tax_number": "123-456-789",
+        "financial_year_end": "2026-03-31",
+        "profit": 245000,
+        "revenue": 890000,
+        "expenses": 645000,
+        "industry": "Construction"
+    },
+    {
+        "id": "xero-002", 
+        "name": "Wellington IT Solutions",
+        "email": "finance@wellingtonit.co.nz",
+        "contact_name": "Sarah Chen",
+        "tax_number": "234-567-890",
+        "financial_year_end": "2026-03-31",
+        "profit": 178500,
+        "revenue": 520000,
+        "expenses": 341500,
+        "industry": "Technology"
+    },
+    {
+        "id": "xero-003",
+        "name": "Christchurch Retail Group",
+        "email": "admin@chcretail.co.nz",
+        "contact_name": "James Wilson",
+        "tax_number": "345-678-901",
+        "financial_year_end": "2026-03-31",
+        "profit": 92000,
+        "revenue": 380000,
+        "expenses": 288000,
+        "industry": "Retail"
+    },
+    {
+        "id": "xero-004",
+        "name": "Hamilton Medical Centre",
+        "email": "billing@hamiltonmedical.co.nz",
+        "contact_name": "Dr. Emma Roberts",
+        "tax_number": "456-789-012",
+        "financial_year_end": "2026-03-31",
+        "profit": 320000,
+        "revenue": 1200000,
+        "expenses": 880000,
+        "industry": "Healthcare"
+    },
+    {
+        "id": "xero-005",
+        "name": "Tauranga Hospitality Co",
+        "email": "accounts@taurangahospitality.co.nz",
+        "contact_name": "David Brown",
+        "tax_number": "567-890-123",
+        "financial_year_end": "2026-03-31",
+        "profit": 67500,
+        "revenue": 450000,
+        "expenses": 382500,
+        "industry": "Hospitality"
+    },
+    {
+        "id": "xero-006",
+        "name": "Dunedin Legal Services",
+        "email": "finance@dunedinlegal.co.nz",
+        "contact_name": "Catherine Smith",
+        "tax_number": "678-901-234",
+        "financial_year_end": "2026-03-31",
+        "profit": 195000,
+        "revenue": 580000,
+        "expenses": 385000,
+        "industry": "Legal"
+    },
+    {
+        "id": "xero-007",
+        "name": "Queenstown Adventures Ltd",
+        "email": "admin@queenstownadventures.co.nz",
+        "contact_name": "Tom Anderson",
+        "tax_number": "789-012-345",
+        "financial_year_end": "2026-03-31",
+        "profit": 135000,
+        "revenue": 620000,
+        "expenses": 485000,
+        "industry": "Tourism"
+    },
+    {
+        "id": "xero-008",
+        "name": "Rotorua Manufacturing",
+        "email": "accounts@rotoruamfg.co.nz",
+        "contact_name": "Lisa Wang",
+        "tax_number": "890-123-456",
+        "financial_year_end": "2026-03-31",
+        "profit": 285000,
+        "revenue": 1450000,
+        "expenses": 1165000,
+        "industry": "Manufacturing"
+    }
+]
+
+# Mock Xero connection state (in production, this would be stored in DB)
+xero_connection_state = {
+    "connected": False,
+    "organisation_name": None,
+    "tenant_id": None,
+    "connected_at": None
+}
 load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
@@ -635,6 +745,180 @@ async def get_email_status():
     return {
         "configured": graph_client is not None,
         "from_address": EMAIL_FROM_ADDRESS if EMAIL_FROM_ADDRESS else None
+    }
+
+# ==================== XERO PRACTICE MANAGER ENDPOINTS ====================
+
+@api_router.get("/xero/status")
+async def get_xero_status():
+    """Get Xero connection status."""
+    return {
+        "connected": xero_connection_state["connected"],
+        "organisation_name": xero_connection_state["organisation_name"],
+        "tenant_id": xero_connection_state["tenant_id"],
+        "connected_at": xero_connection_state["connected_at"],
+        "is_demo": True  # Flag to indicate this is demo mode
+    }
+
+@api_router.post("/xero/connect")
+async def connect_xero():
+    """
+    Mock Xero OAuth connection.
+    In production, this would redirect to Xero OAuth flow.
+    """
+    # Simulate successful OAuth connection
+    xero_connection_state["connected"] = True
+    xero_connection_state["organisation_name"] = "NZ Taxation Practice"
+    xero_connection_state["tenant_id"] = "demo-tenant-" + str(uuid.uuid4())[:8]
+    xero_connection_state["connected_at"] = datetime.utcnow().isoformat()
+    
+    return {
+        "success": True,
+        "message": "Successfully connected to Xero Practice Manager (Demo)",
+        "organisation_name": xero_connection_state["organisation_name"],
+        "is_demo": True
+    }
+
+@api_router.post("/xero/disconnect")
+async def disconnect_xero():
+    """Disconnect from Xero."""
+    xero_connection_state["connected"] = False
+    xero_connection_state["organisation_name"] = None
+    xero_connection_state["tenant_id"] = None
+    xero_connection_state["connected_at"] = None
+    
+    return {
+        "success": True,
+        "message": "Disconnected from Xero"
+    }
+
+@api_router.get("/xero/clients")
+async def get_xero_clients():
+    """
+    Get clients from Xero Practice Manager.
+    In production, this would call the Xero API.
+    """
+    if not xero_connection_state["connected"]:
+        raise HTTPException(status_code=401, detail="Not connected to Xero. Please connect first.")
+    
+    # Return mock client data with financial info
+    clients = []
+    for client in MOCK_XERO_CLIENTS:
+        clients.append({
+            "id": client["id"],
+            "name": client["name"],
+            "email": client["email"],
+            "contact_name": client["contact_name"],
+            "tax_number": client["tax_number"],
+            "industry": client["industry"],
+            "financial_year_end": client["financial_year_end"],
+            "financials": {
+                "revenue": client["revenue"],
+                "expenses": client["expenses"],
+                "profit": client["profit"]
+            }
+        })
+    
+    return {
+        "success": True,
+        "organisation": xero_connection_state["organisation_name"],
+        "client_count": len(clients),
+        "clients": clients,
+        "is_demo": True
+    }
+
+@api_router.get("/xero/clients/{client_id}/financials")
+async def get_xero_client_financials(client_id: str):
+    """
+    Get detailed financials for a specific Xero client.
+    In production, this would fetch P&L data from Xero.
+    """
+    if not xero_connection_state["connected"]:
+        raise HTTPException(status_code=401, detail="Not connected to Xero")
+    
+    # Find the mock client
+    client = next((c for c in MOCK_XERO_CLIENTS if c["id"] == client_id), None)
+    if not client:
+        raise HTTPException(status_code=404, detail="Client not found")
+    
+    return {
+        "success": True,
+        "client_id": client_id,
+        "client_name": client["name"],
+        "financial_year": "2025/2026",
+        "profit_and_loss": {
+            "revenue": client["revenue"],
+            "expenses": client["expenses"],
+            "gross_profit": client["profit"],
+            "net_profit": client["profit"]
+        },
+        "is_demo": True
+    }
+
+@api_router.post("/xero/import-clients")
+async def import_xero_clients(client_ids: List[str] = None):
+    """
+    Import selected clients from Xero and calculate their taxes.
+    If client_ids is None, import all clients.
+    """
+    if not xero_connection_state["connected"]:
+        raise HTTPException(status_code=401, detail="Not connected to Xero")
+    
+    # Filter clients if specific IDs provided
+    if client_ids:
+        clients_to_import = [c for c in MOCK_XERO_CLIENTS if c["id"] in client_ids]
+    else:
+        clients_to_import = MOCK_XERO_CLIENTS
+    
+    if not clients_to_import:
+        raise HTTPException(status_code=400, detail="No clients to import")
+    
+    results = []
+    batch_id = str(uuid.uuid4())
+    
+    for client in clients_to_import:
+        try:
+            profit = client["profit"]
+            tax_result = calculate_full_tax(profit)
+            
+            record = TaxCalculationRecord(
+                client_name=client["name"],
+                client_email=client["email"],
+                profit=profit,
+                income_tax=tax_result.income_tax,
+                acc_levy=tax_result.acc_levy,
+                total_deductions=tax_result.total_deductions,
+                after_tax_income=tax_result.after_tax_income,
+                effective_rate=tax_result.effective_total_rate,
+                tax_year=tax_result.tax_year,
+                batch_id=batch_id
+            )
+            
+            await db.calculations.insert_one(record.dict())
+            results.append({
+                "client_name": client["name"],
+                "client_email": client["email"],
+                "xero_id": client["id"],
+                "profit": profit,
+                "income_tax": tax_result.income_tax,
+                "acc_levy": tax_result.acc_levy,
+                "total_deductions": tax_result.total_deductions,
+                "after_tax_income": tax_result.after_tax_income,
+                "effective_rate": tax_result.effective_total_rate,
+                "calculation_id": record.id
+            })
+            
+        except Exception as e:
+            logging.error(f"Error importing client {client['name']}: {e}")
+            continue
+    
+    return {
+        "success": True,
+        "message": f"Imported {len(results)} clients from Xero",
+        "batch_id": batch_id,
+        "imported_count": len(results),
+        "calculations": results,
+        "is_demo": True
     }
 
 # Include the router in the main app
