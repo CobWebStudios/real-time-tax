@@ -229,6 +229,8 @@ function App() {
           client_name: row['Client Name'] || row['client_name'] || '',
           client_email: row['Client Email'] || row['client_email'] || '',
           profit: parseFloat(row['Annual Profit (NZD)'] || row['profit'] || row['Profit'] || 0),
+          provisional_tax: parseFloat(row['Provisional Tax Paid'] || row['provisional_tax'] || 0),
+          withholding_tax: parseFloat(row['Withholding Tax (RWT)'] || row['withholding_tax'] || 0),
         })).filter((c) => c.client_name && c.client_email && c.profit > 0);
 
         if (clients.length === 0) {

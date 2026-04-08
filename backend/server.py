@@ -699,7 +699,7 @@ async def download_template():
             bottom=Side(style='thin')
         )
         
-        headers = ["Client Name", "Client Email", "Annual Profit (NZD)"]
+        headers = ["Client Name", "Client Email", "Annual Profit (NZD)", "Provisional Tax Paid", "Withholding Tax (RWT)"]
         for col, header in enumerate(headers, 1):
             cell = ws.cell(row=1, column=col, value=header)
             cell.font = header_font
@@ -708,21 +708,23 @@ async def download_template():
             cell.border = border
         
         sample_data = [
-            ["John Smith", "john.smith@example.com", 85000],
-            ["Jane Doe", "jane.doe@example.com", 120000],
-            ["Bob Wilson", "bob.wilson@example.com", 55000],
+            ["John Smith", "john.smith@example.com", 85000, 10000, 2000],
+            ["Jane Doe", "jane.doe@example.com", 120000, 15000, 0],
+            ["Bob Wilson", "bob.wilson@example.com", 55000, 0, 0],
         ]
         
         for row_num, row_data in enumerate(sample_data, 2):
             for col_num, value in enumerate(row_data, 1):
                 cell = ws.cell(row=row_num, column=col_num, value=value)
                 cell.border = border
-                if col_num == 3:
+                if col_num >= 3:
                     cell.number_format = '#,##0.00'
         
         ws.column_dimensions['A'].width = 25
         ws.column_dimensions['B'].width = 35
         ws.column_dimensions['C'].width = 22
+        ws.column_dimensions['D'].width = 22
+        ws.column_dimensions['E'].width = 22
         
         ws2 = wb.create_sheet("Instructions")
         instructions = [
@@ -733,8 +735,10 @@ async def download_template():
             ["2. Column A: Client's full name"],
             ["3. Column B: Client's email address"],
             ["4. Column C: Annual profit amount in NZD"],
-            ["5. Upload this file to the Tax Calculator app"],
-            ["6. Review calculations and send emails to clients"],
+            ["5. Column D: Provisional tax already paid (optional, enter 0 if none)"],
+            ["6. Column E: Withholding tax / RWT already paid (optional, enter 0 if none)"],
+            ["7. Upload this file to the Tax Calculator app"],
+            ["8. Review calculations and send emails to clients"],
             [""],
             ["Tax Year: 2025/2026 (1 April 2025 - 31 March 2026)"],
             [""],

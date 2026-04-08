@@ -1044,3 +1044,57 @@
     gap: 0;
   }
 }
+
+/* Upload Preview Detailed Items */
+.preview-item-detailed {
+  padding: 12px;
+  margin-bottom: 8px;
+  background: #f9f9f9;
+  border-radius: 8px;
+  border: 1px solid #eee;
+}
+
+.preview-item-main {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.preview-item-main strong {
+  font-size: 14px;
+  color: #333;
+}
+
+.preview-email {
+  font-size: 13px;
+  color: #888;
+}
+
+.preview-item-amounts {
+  display: flex;
+  gap: 20px;
+}
+
+.preview-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.preview-amount-label {
+  font-size: 11px;
+  color: #999;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+
+.preview-amount-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+}
+
+.preview-amount-value.credit {
+  color: #1565c0;
+}
