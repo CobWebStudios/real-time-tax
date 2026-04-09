@@ -154,6 +154,16 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
         >
           {loading ? 'Calculating...' : <><FiHash /> Calculate Tax</>}
         </button>
+
+        {selectedCalculation && (
+          <button
+            className="btn btn-outlook"
+            onClick={() => onEmailPreview(selectedCalculation)}
+            style={{ marginTop: '10px' }}
+          >
+            <FiMail /> Send Email to {selectedCalculation.client_name}
+          </button>
+        )}
       </div>
 
       {selectedCalculation && (
@@ -225,10 +235,6 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
             <span className="weekly-amount">{formatCurrency(selectedCalculation.after_tax_income / 52)} per week</span>
             <span className="weekly-hint">This is the most you should be spending each week to stay within your means. Anything above this and you may not have enough to cover your tax bill.</span>
           </div>
-
-          <button className="btn btn-outlook" onClick={() => onEmailPreview(selectedCalculation)}>
-            <FiMail /> Preview & Send Email
-          </button>
         </div>
       )}
     </div>
