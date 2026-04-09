@@ -193,6 +193,13 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
             <span className="spending-hint">This is what's yours after all taxes and levies</span>
           </div>
 
+          <div className="weekly-spending-box">
+            <span className="weekly-label">Weekly Spending Available</span>
+            <span className="weekly-period">1 April 2026 to 31 March 2027 (52 weeks)</span>
+            <span className="weekly-amount">{formatCurrency(selectedCalculation.after_tax_income / 52)} per week</span>
+            <span className="weekly-hint">This is the most you should be spending each week to stay within your means. Anything above this and you may not have enough to cover your tax bill.</span>
+          </div>
+
           <button className="btn btn-outlook" onClick={() => onEmailPreview(selectedCalculation)}>
             <FiMail /> Preview & Send Email
           </button>

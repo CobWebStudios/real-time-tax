@@ -92,6 +92,10 @@ function HistoryTab({
                   <span>Spending Money:</span>
                   <span className="success">{formatCurrency(calc.after_tax_income)}</span>
                 </div>
+                <div className="detail-row weekly-row">
+                  <span>Weekly Spending:</span>
+                  <span className="success">{formatCurrency(calc.after_tax_income / 52)}/wk</span>
+                </div>
               </div>
 
               <div className="calc-footer">

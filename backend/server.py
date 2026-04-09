@@ -540,6 +540,13 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                 <p style="color: #388e3c; font-size: 13px; margin: 10px 0 0 0;">This is what's truly yours after all taxes and levies. Effective tax rate: {record['effective_rate']:.1f}%</p>
             </div>
             
+            <div style="background: #e3f2fd; border: 2px solid #42a5f5; border-radius: 10px; padding: 20px; margin: 15px 0; text-align: center;">
+                <p style="color: #1565c0; font-size: 12px; margin: 0 0 2px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;">Weekly Spending Available</p>
+                <p style="color: #666; font-size: 11px; margin: 0 0 8px 0;">1 April 2026 to 31 March 2027 (52 weeks)</p>
+                <p style="color: #0d47a1; font-size: 28px; font-weight: bold; margin: 0;">NZ${record['after_tax_income'] / 52:,.2f} per week</p>
+                <p style="color: #1565c0; font-size: 12px; margin: 10px 0 0 0; line-height: 1.5;">This is the maximum you should be spending each week.<br/>Going over this means you may not have enough to cover your tax obligations.</p>
+            </div>
+            
             <div style="background: #fff3cd; border-radius: 8px; padding: 15px; margin-top: 20px;">
                 <p style="color: #856404; font-size: 13px; margin: 0; line-height: 1.5;">
                     <strong>A friendly reminder:</strong> Your profit is not the same as your spending money. Please make sure you've set aside enough to cover your tax obligations before making large purchases or commitments. 
@@ -589,6 +596,12 @@ Total Tax & Levies: NZ${record['total_deductions']:,.2f}{tax_paid_text}
 YOUR SPENDING MONEY: NZ${record['after_tax_income']:,.2f}
 This is what's truly yours after all taxes and levies.
 Effective tax rate: {record['effective_rate']:.1f}%
+
+WEEKLY SPENDING AVAILABLE
+1 April 2026 to 31 March 2027 (52 weeks)
+NZ${record['after_tax_income'] / 52:,.2f} per week
+This is the maximum you should be spending each week.
+Going over this means you may not have enough to cover your tax obligations.
 
 A friendly reminder: Your profit is not the same as your spending money.
 Please make sure you've set aside enough to cover your tax obligations
