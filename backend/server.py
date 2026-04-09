@@ -458,6 +458,12 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     """Generate email content for tax calculation."""
     subject = f"Your Tax Summary for {record['tax_year']} - Here's What You Need to Know"
     
+    # Generate dynamic profit period label
+    import calendar
+    now = datetime.utcnow()
+    last_day = calendar.monthrange(now.year, now.month)[1]
+    profit_period = f"Your Profit from 1 April 2026 to {last_day} {now.strftime('%B')} {now.year}"
+    
     provisional_tax = record.get('provisional_tax', 0) or 0
     withholding_tax = record.get('withholding_tax', 0) or 0
     total_tax_paid = record.get('total_tax_paid', 0) or 0
@@ -515,7 +521,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
             
             <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
                 <tr style="background: #1a5f2a;">
-                    <td style="padding: 15px; color: white; font-weight: bold;">Your Annual Profit</td>
+                    <td style="padding: 15px; color: white; font-weight: bold;">{profit_period}</td>
                     <td style="padding: 15px; color: white; text-align: right; font-size: 18px;">NZ${record['profit']:,.2f}</td>
                 </tr>
                 <tr style="background: #e8f5e9;">
@@ -588,7 +594,7 @@ Hi {record['client_name']},
 
 Here's a breakdown of your estimated tax position based on your annual profit.
 
-Your Annual Profit: NZ${record['profit']:,.2f}
+{profit_period}: NZ${record['profit']:,.2f}
 Income Tax: NZ${record['income_tax']:,.2f}
 ACC Earners' Levy: NZ${record['acc_levy']:,.2f}
 Total Tax & Levies: NZ${record['total_deductions']:,.2f}{tax_paid_text}

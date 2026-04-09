@@ -1,6 +1,6 @@
 import React from 'react';
 import { FiMail, FiTrash2, FiSend, FiFileText } from 'react-icons/fi';
-import { formatCurrency, formatDate } from '../../utils/formatters';
+import { formatCurrency, formatDate, getProfitPeriodLabel } from '../../utils/formatters';
 
 function HistoryTab({
   calculations,
@@ -67,7 +67,7 @@ function HistoryTab({
 
               <div className="calc-details">
                 <div className="detail-row">
-                  <span>Annual Profit:</span>
+                  <span>{getProfitPeriodLabel()}:</span>
                   <span>{formatCurrency(calc.profit)}</span>
                 </div>
                 <div className="detail-row">

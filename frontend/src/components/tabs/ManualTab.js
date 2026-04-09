@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
 import { FiHash, FiMail, FiMinusCircle } from 'react-icons/fi';
-import { formatCurrency } from '../../utils/formatters';
+import { formatCurrency, getProfitPeriodLabel } from '../../utils/formatters';
 
 const API_URL = '/api';
 
@@ -75,7 +75,7 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
         </div>
 
         <div className="form-group">
-          <label>Annual Profit (NZD)</label>
+          <label>Profit (1 April 2026 to today)</label>
           <div className="input-with-prefix">
             <span className="prefix">$</span>
             <input
@@ -142,7 +142,7 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
 
           <div className="result-grid">
             <div className="result-item">
-              <span className="label">Annual Profit</span>
+              <span className="label">{getProfitPeriodLabel()}</span>
               <span className="value">{formatCurrency(selectedCalculation.profit)}</span>
             </div>
             <div className="result-item">
