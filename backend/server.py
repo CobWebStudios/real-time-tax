@@ -376,6 +376,7 @@ class TaxCalculationRecord(BaseModel):
     withholding_tax: float = 0.0
     total_tax_paid: float = 0.0
     residual_tax: float = 0.0
+    as_of_date: Optional[str] = None
     created_at: datetime = Field(default_factory=datetime.utcnow)
     email_sent: bool = False
     batch_id: Optional[str] = None
@@ -460,9 +461,17 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     
     # Generate dynamic profit period label
     import calendar
-    now = datetime.utcnow()
-    last_day = calendar.monthrange(now.year, now.month)[1]
-    profit_period = f"Your Profit from 1 April 2026 to {last_day} {now.strftime('%B')} {now.year}"
+    as_of_date = record.get('as_of_date')
+    if as_of_date:
+        try:
+            d = datetime.strptime(as_of_date, "%Y-%m-%d")
+            profit_period = f"Your Profit from 1 April 2026 to {d.strftime('%-d %B %Y')}"
+        except Exception:
+            profit_period = f"Your Profit from 1 April 2026 to {as_of_date}"
+    else:
+        now = datetime.utcnow()
+        last_day = calendar.monthrange(now.year, now.month)[1]
+        profit_period = f"Your Profit from 1 April 2026 to {last_day} {now.strftime('%B')} {now.year}"
     
     provisional_tax = record.get('provisional_tax', 0) or 0
     withholding_tax = record.get('withholding_tax', 0) or 0
@@ -830,6 +839,7 @@ async def bulk_calculate(data: BulkCalculationRequest):
             profit = float(client.get("profit", 0))
             provisional_tax = float(client.get("provisional_tax", 0))
             withholding_tax = float(client.get("withholding_tax", 0))
+            as_of_date = client.get("as_of_date", None)
             
             if not name or not email or profit <= 0:
                 continue
@@ -853,6 +863,7 @@ async def bulk_calculate(data: BulkCalculationRequest):
                 withholding_tax=withholding_tax,
                 total_tax_paid=total_tax_paid,
                 residual_tax=residual_tax,
+                as_of_date=as_of_date,
                 batch_id=batch_id
             )
             

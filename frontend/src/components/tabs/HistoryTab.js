@@ -2,6 +2,15 @@ import React from 'react';
 import { FiMail, FiTrash2, FiSend, FiFileText } from 'react-icons/fi';
 import { formatCurrency, formatDate, getProfitPeriodLabel } from '../../utils/formatters';
 
+const formatAsOfLabel = (calc) => {
+  if (calc.as_of_date) {
+    const d = new Date(calc.as_of_date + 'T00:00:00');
+    const formatted = d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
+    return `Profit to ${formatted}:`;
+  }
+  return `${getProfitPeriodLabel()}:`;
+};
+
 function HistoryTab({
   calculations,
   selectedForEmail,
@@ -67,7 +76,7 @@ function HistoryTab({
 
               <div className="calc-details">
                 <div className="detail-row">
-                  <span>{getProfitPeriodLabel()}:</span>
+                  <span>{formatAsOfLabel(calc)}</span>
                   <span>{formatCurrency(calc.profit)}</span>
                 </div>
                 <div className="detail-row">

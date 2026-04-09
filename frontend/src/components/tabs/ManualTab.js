@@ -5,13 +5,22 @@ import { formatCurrency, getProfitPeriodLabel } from '../../utils/formatters';
 
 const API_URL = '/api';
 
+const formatAsOfDate = (dateStr) => {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
+};
+
 function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalculation, onEmailPreview }) {
   const [clientName, setClientName] = useState('');
   const [clientEmail, setClientEmail] = useState('');
   const [profit, setProfit] = useState('');
   const [provisionalTax, setProvisionalTax] = useState('');
   const [withholdingTax, setWithholdingTax] = useState('');
-
+  const [asOfDate, setAsOfDate] = useState(() => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  });
   const handleManualCalculate = async () => {
     if (!clientName.trim() || !clientEmail.trim() || !profit.trim() || isNaN(Number(profit)) || Number(profit) <= 0) {
       alert('Please fill in client name, email, and profit');
@@ -27,6 +36,7 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
           profit: Number(profit),
           provisional_tax: Number(provisionalTax) || 0,
           withholding_tax: Number(withholdingTax) || 0,
+          as_of_date: asOfDate,
         }]
       });
 
@@ -75,7 +85,18 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
         </div>
 
         <div className="form-group">
-          <label>Profit (1 April 2026 to today)</label>
+          <label>Profit as of date</label>
+          <input
+            type="date"
+            value={asOfDate}
+            onChange={(e) => setAsOfDate(e.target.value)}
+            min="2026-04-01"
+            max="2027-03-31"
+          />
+        </div>
+
+        <div className="form-group">
+          <label>Profit from 1 April 2026 to {formatAsOfDate(asOfDate)}</label>
           <div className="input-with-prefix">
             <span className="prefix">$</span>
             <input
@@ -142,7 +163,12 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
 
           <div className="result-grid">
             <div className="result-item">
-              <span className="label">{getProfitPeriodLabel()}</span>
+              <span className="label">
+                {selectedCalculation.as_of_date 
+                  ? `Your Profit from 1 April 2026 to ${formatAsOfDate(selectedCalculation.as_of_date)}`
+                  : getProfitPeriodLabel()
+                }
+              </span>
               <span className="value">{formatCurrency(selectedCalculation.profit)}</span>
             </div>
             <div className="result-item">
