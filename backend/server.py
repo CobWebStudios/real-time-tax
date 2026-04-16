@@ -467,11 +467,24 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
             d = datetime.strptime(as_of_date, "%Y-%m-%d")
             profit_period = f"Your Profit from 1 April 2026 to {d.strftime('%-d %B %Y')}"
         except Exception:
+            d = datetime.utcnow()
             profit_period = f"Your Profit from 1 April 2026 to {as_of_date}"
     else:
         now = datetime.utcnow()
+        d = now
         last_day = calendar.monthrange(now.year, now.month)[1]
         profit_period = f"Your Profit from 1 April 2026 to {last_day} {now.strftime('%B')} {now.year}"
+    
+    # Calculate remaining weeks from as_of_date to end of financial year (31 March 2027)
+    fy_end = datetime(2027, 3, 31)
+    remaining_days = (fy_end - d).days
+    remaining_weeks = max(remaining_days / 7, 1)  # At least 1 week to avoid division by zero
+    remaining_weeks_display = max(int(round(remaining_weeks)), 1)
+    weekly_spending = record['after_tax_income'] / remaining_weeks if remaining_weeks > 0 else record['after_tax_income']
+    
+    # Format the weekly period label
+    as_of_display = d.strftime('%-d %B %Y')
+    weekly_period_label = f"{as_of_display} – 31 March 2027 ({remaining_weeks_display} weeks remaining)"
     
     provisional_tax = record.get('provisional_tax', 0) or 0
     withholding_tax = record.get('withholding_tax', 0) or 0
@@ -666,8 +679,8 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                             <tr>
                                                 <td style="padding: 18px 16px; text-align: center;">
                                                     <p style="color: #1565c0; font-size: 11px; margin: 0 0 4px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.3;">Weekly Spending Available</p>
-                                                    <p style="color: #666666; font-size: 11px; margin: 0 0 8px 0; line-height: 1.3;">1 April 2026 – 31 March 2027 (52 weeks)</p>
-                                                    <p style="color: #0d47a1; font-size: 26px; font-weight: bold; margin: 0; line-height: 1.2;">NZ${record['after_tax_income'] / 52:,.2f}/wk</p>
+                                                    <p style="color: #666666; font-size: 11px; margin: 0 0 8px 0; line-height: 1.3;">{weekly_period_label}</p>
+                                                    <p style="color: #0d47a1; font-size: 26px; font-weight: bold; margin: 0; line-height: 1.2;">NZ${weekly_spending:,.2f}/wk</p>
                                                     <p style="color: #1565c0; font-size: 11px; margin: 8px 0 0 0; line-height: 1.4;">The most you should spend each week to stay on track.</p>
                                                 </td>
                                             </tr>
@@ -744,8 +757,8 @@ This is what's truly yours after all taxes and levies.
 Effective tax rate: {record['effective_rate']:.1f}%
 
 WEEKLY SPENDING AVAILABLE
-1 April 2026 to 31 March 2027 (52 weeks)
-NZ${record['after_tax_income'] / 52:,.2f} per week
+{weekly_period_label}
+NZ${weekly_spending:,.2f} per week
 This is the maximum you should be spending each week.
 Going over this means you may not have enough to cover your tax obligations.
 

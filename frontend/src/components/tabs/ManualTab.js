@@ -231,8 +231,37 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
 
           <div className="weekly-spending-box">
             <span className="weekly-label">Weekly Spending Available</span>
-            <span className="weekly-period">1 April 2026 to 31 March 2027 (52 weeks)</span>
-            <span className="weekly-amount">{formatCurrency(selectedCalculation.after_tax_income / 52)} per week</span>
+            <span className="weekly-period">
+              {(() => {
+                const asOf = selectedCalculation.as_of_date;
+                const fyEnd = new Date(2027, 2, 31); // 31 March 2027
+                let refDate;
+                if (asOf) {
+                  refDate = new Date(asOf + 'T00:00:00');
+                } else {
+                  refDate = new Date();
+                }
+                const remainingDays = Math.max(Math.ceil((fyEnd - refDate) / (1000 * 60 * 60 * 24)), 7);
+                const remainingWeeks = Math.max(Math.round(remainingDays / 7), 1);
+                const asOfDisplay = refDate.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
+                return `${asOfDisplay} to 31 March 2027 (${remainingWeeks} weeks remaining)`;
+              })()}
+            </span>
+            <span className="weekly-amount">
+              {(() => {
+                const asOf = selectedCalculation.as_of_date;
+                const fyEnd = new Date(2027, 2, 31);
+                let refDate;
+                if (asOf) {
+                  refDate = new Date(asOf + 'T00:00:00');
+                } else {
+                  refDate = new Date();
+                }
+                const remainingDays = Math.max(Math.ceil((fyEnd - refDate) / (1000 * 60 * 60 * 24)), 7);
+                const remainingWeeks = Math.max(remainingDays / 7, 1);
+                return formatCurrency(selectedCalculation.after_tax_income / remainingWeeks);
+              })()} per week
+            </span>
             <span className="weekly-hint">This is the most you should be spending each week to stay within your means. Anything above this and you may not have enough to cover your tax bill.</span>
           </div>
         </div>
