@@ -1610,7 +1610,7 @@ async def prosaic_entities():
     except httpx.RequestError as exc:
         raise HTTPException(status_code=500, detail=f"Failed to connect to Prosaic: {str(exc)}")
 
-def get_prosaic_period_params(period_type: str) -> dict:
+def get_prosaic_period_params(period_type: str, start_date: str = None, end_date: str = None) -> dict:
     """Convert a human-friendly period type into Prosaic API query params.
     
     Prosaic only supports: this-financial-year, last-financial-year, custom.
@@ -1623,6 +1623,14 @@ def get_prosaic_period_params(period_type: str) -> dict:
     
     if period_type in ("this-financial-year", "last-financial-year"):
         return {"periodType": period_type}
+    
+    # Custom with user-provided dates
+    if period_type == "custom" and start_date and end_date:
+        return {
+            "periodType": "custom",
+            "startDate": start_date,
+            "endDate": end_date,
+        }
     
     if period_type == "this-month":
         start = now.replace(day=1)
@@ -1710,7 +1718,11 @@ async def prosaic_profit_loss(entity_id: str, period_type: str = "this-financial
         raise HTTPException(status_code=500, detail=f"Failed to connect to Prosaic: {str(exc)}")
 
 @api_router.get("/prosaic/entities-with-profit")
-async def prosaic_entities_with_profit(period_type: str = "last-financial-year"):
+async def prosaic_entities_with_profit(
+    period_type: str = "last-financial-year",
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None
+):
     """Fetch all entities with their P&L net profit using parallel requests."""
     if not PROSAIC_API_KEY:
         raise HTTPException(status_code=400, detail="Prosaic API key not configured")
@@ -1730,7 +1742,7 @@ async def prosaic_entities_with_profit(period_type: str = "last-financial-year")
             entities = ent_response.json().get("data", [])
             
             # Step 2: Fetch P&L for all entities in parallel (batches of 8)
-            period_params = get_prosaic_period_params(period_type)
+            period_params = get_prosaic_period_params(period_type, start_date, end_date)
             
             async def fetch_pl(entity):
                 entity_id = entity.get("id")

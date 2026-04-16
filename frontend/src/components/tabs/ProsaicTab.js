@@ -10,9 +10,19 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
   const [selectedEntities, setSelectedEntities] = useState(new Set());
   const [fetched, setFetched] = useState(false);
   const [periodType, setPeriodType] = useState('last-month');
+  const [customStartDate, setCustomStartDate] = useState('2026-04-01');
+  const [customEndDate, setCustomEndDate] = useState(() => {
+    const today = new Date();
+    return today.toISOString().split('T')[0];
+  });
   const [fetchProgress, setFetchProgress] = useState('');
 
   const handleFetchEntities = async () => {
+    if (periodType === 'custom' && (!customStartDate || !customEndDate)) {
+      alert('Please select both start and end dates for the custom period.');
+      return;
+    }
+
     setLoading(true);
     setFetchProgress('Connecting to Prosaic...');
     try {
@@ -30,9 +40,13 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
         setFetchProgress(steps[step]);
       }, 3000);
 
-      const response = await axios.get(`${API_URL}/prosaic/entities-with-profit`, {
-        params: { period_type: periodType }
-      });
+      const params = { period_type: periodType };
+      if (periodType === 'custom') {
+        params.start_date = customStartDate;
+        params.end_date = customEndDate;
+      }
+
+      const response = await axios.get(`${API_URL}/prosaic/entities-with-profit`, { params });
 
       clearInterval(timer);
 
@@ -136,8 +150,32 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
               <option value="year-to-date">Year to Date (from 1 April)</option>
               <option value="this-financial-year">This Financial Year (2026/2027)</option>
               <option value="last-financial-year">Last Financial Year (2025/2026)</option>
+              <option value="custom">Custom Period...</option>
             </select>
           </div>
+
+          {periodType === 'custom' && (
+            <div style={{ display: 'flex', gap: '10px', marginBottom: '12px' }}>
+              <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                <label>Start Date</label>
+                <input
+                  type="date"
+                  value={customStartDate}
+                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+              <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                <label>End Date</label>
+                <input
+                  type="date"
+                  value={customEndDate}
+                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', width: '100%', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
+          )}
 
           <button className="btn btn-prosaic" onClick={handleFetchEntities} disabled={loading}>
             {loading ? 'Fetching...' : <><FiDownload /> Fetch Entities & Profit</>}
