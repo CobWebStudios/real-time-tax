@@ -1597,6 +1597,56 @@ async def prosaic_entities():
     except httpx.RequestError as exc:
         raise HTTPException(status_code=500, detail=f"Failed to connect to Prosaic: {str(exc)}")
 
+def get_prosaic_period_params(period_type: str) -> dict:
+    """Convert a human-friendly period type into Prosaic API query params.
+    
+    Prosaic only supports: this-financial-year, last-financial-year, custom.
+    For monthly/quarterly periods, we use 'custom' with computed startDate/endDate.
+    """
+    from datetime import datetime
+    import calendar
+    
+    now = datetime.utcnow()
+    
+    if period_type in ("this-financial-year", "last-financial-year"):
+        return {"periodType": period_type}
+    
+    if period_type == "this-month":
+        start = now.replace(day=1)
+        last_day = calendar.monthrange(now.year, now.month)[1]
+        end = now.replace(day=last_day)
+    elif period_type == "last-month":
+        first_of_this_month = now.replace(day=1)
+        end = first_of_this_month - timedelta(days=1)
+        start = end.replace(day=1)
+    elif period_type == "this-quarter":
+        quarter_month = ((now.month - 1) // 3) * 3 + 1
+        start = now.replace(month=quarter_month, day=1)
+        end_month = quarter_month + 2
+        last_day = calendar.monthrange(now.year, end_month)[1]
+        end = now.replace(month=end_month, day=last_day)
+    elif period_type == "last-quarter":
+        quarter_month = ((now.month - 1) // 3) * 3 + 1
+        end = now.replace(month=quarter_month, day=1) - timedelta(days=1)
+        start_month = ((end.month - 1) // 3) * 3 + 1
+        start = end.replace(month=start_month, day=1)
+    elif period_type == "year-to-date":
+        # NZ financial year starts 1 April
+        if now.month >= 4:
+            start = now.replace(month=4, day=1)
+        else:
+            start = now.replace(year=now.year - 1, month=4, day=1)
+        end = now
+    else:
+        # Fallback: pass as-is (might fail)
+        return {"periodType": period_type}
+    
+    return {
+        "periodType": "custom",
+        "startDate": start.strftime("%Y-%m-%d"),
+        "endDate": end.strftime("%Y-%m-%d"),
+    }
+
 @api_router.get("/prosaic/entities/{entity_id}/profit-loss")
 async def prosaic_profit_loss(entity_id: str, period_type: str = "this-financial-year"):
     """Fetch Profit & Loss report for a specific entity."""
@@ -1604,11 +1654,12 @@ async def prosaic_profit_loss(entity_id: str, period_type: str = "this-financial
         raise HTTPException(status_code=400, detail="Prosaic API key not configured")
     
     try:
+        period_params = get_prosaic_period_params(period_type)
         async with httpx.AsyncClient(timeout=30) as client_http:
             response = await client_http.get(
                 f"{PROSAIC_BASE_URL}/entities/{entity_id}/reports/profit-loss",
                 params={
-                    "periodType": period_type,
+                    **period_params,
                     "comparison": "none",
                     "includeZeroBalances": "false"
                 },
@@ -1666,13 +1717,15 @@ async def prosaic_entities_with_profit(period_type: str = "last-financial-year")
             entities = ent_response.json().get("data", [])
             
             # Step 2: Fetch P&L for all entities in parallel (batches of 8)
+            period_params = get_prosaic_period_params(period_type)
+            
             async def fetch_pl(entity):
                 entity_id = entity.get("id")
                 try:
                     pl_response = await client_http.get(
                         f"{PROSAIC_BASE_URL}/entities/{entity_id}/reports/profit-loss",
                         params={
-                            "periodType": period_type,
+                            **period_params,
                             "comparison": "none",
                             "includeZeroBalances": "false"
                         },

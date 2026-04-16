@@ -9,7 +9,7 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
   const [entities, setEntities] = useState([]);
   const [selectedEntities, setSelectedEntities] = useState(new Set());
   const [fetched, setFetched] = useState(false);
-  const [periodType, setPeriodType] = useState('last-financial-year');
+  const [periodType, setPeriodType] = useState('last-month');
   const [fetchProgress, setFetchProgress] = useState('');
 
   const handleFetchEntities = async () => {
@@ -129,12 +129,13 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
               onChange={(e) => setPeriodType(e.target.value)}
               style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', width: '100%' }}
             >
+              <option value="last-month">Last Month</option>
+              <option value="this-month">This Month</option>
+              <option value="last-quarter">Last Quarter</option>
+              <option value="this-quarter">This Quarter</option>
+              <option value="year-to-date">Year to Date (from 1 April)</option>
               <option value="this-financial-year">This Financial Year (2026/2027)</option>
               <option value="last-financial-year">Last Financial Year (2025/2026)</option>
-              <option value="this-month">This Month</option>
-              <option value="last-month">Last Month</option>
-              <option value="this-quarter">This Quarter</option>
-              <option value="last-quarter">Last Quarter</option>
             </select>
           </div>
 
