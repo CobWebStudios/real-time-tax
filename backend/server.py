@@ -1516,12 +1516,14 @@ async def prosaic_profit_loss(entity_id: str, period_type: str = "this-financial
 
 @api_router.get("/prosaic/entities-with-profit")
 async def prosaic_entities_with_profit(period_type: str = "last-financial-year"):
-    """Fetch all entities with their P&L net profit in one call."""
+    """Fetch all entities with their P&L net profit using parallel requests."""
     if not PROSAIC_API_KEY:
         raise HTTPException(status_code=400, detail="Prosaic API key not configured")
     
+    import asyncio
+    
     try:
-        async with httpx.AsyncClient(timeout=60) as client_http:
+        async with httpx.AsyncClient(timeout=30) as client_http:
             # Step 1: Get entities
             ent_response = await client_http.get(
                 f"{PROSAIC_BASE_URL}/entities",
@@ -1532,13 +1534,9 @@ async def prosaic_entities_with_profit(period_type: str = "last-financial-year")
             
             entities = ent_response.json().get("data", [])
             
-            # Step 2: Fetch P&L for each entity
-            results = []
-            for e in entities:
-                entity_id = e.get("id")
-                clients = e.get("clients", [])
-                primary_client = clients[0] if clients else {}
-                
+            # Step 2: Fetch P&L for all entities in parallel (batches of 8)
+            async def fetch_pl(entity):
+                entity_id = entity.get("id")
                 try:
                     pl_response = await client_http.get(
                         f"{PROSAIC_BASE_URL}/entities/{entity_id}/reports/profit-loss",
@@ -1549,34 +1547,44 @@ async def prosaic_entities_with_profit(period_type: str = "last-financial-year")
                         },
                         headers={"Authorization": f"Bearer {PROSAIC_API_KEY}"}
                     )
-                    
                     if pl_response.status_code == 200:
                         pl_data = pl_response.json()
-                        net_profit = float(pl_data.get("totals", {}).get("netProfit", 0))
-                        trading_income = float(pl_data.get("tradingIncome", {}).get("total", 0))
-                        operating_expenses = float(pl_data.get("operatingExpenses", {}).get("total", 0))
-                        period_desc = pl_data.get("metadata", {}).get("periodDescription", "")
-                    else:
-                        net_profit = 0
-                        trading_income = 0
-                        operating_expenses = 0
-                        period_desc = ""
+                        return {
+                            "net_profit": float(pl_data.get("totals", {}).get("netProfit", 0)),
+                            "trading_income": float(pl_data.get("tradingIncome", {}).get("total", 0)),
+                            "operating_expenses": float(pl_data.get("operatingExpenses", {}).get("total", 0)),
+                            "period": pl_data.get("metadata", {}).get("periodDescription", ""),
+                        }
                 except Exception:
-                    net_profit = 0
-                    trading_income = 0
-                    operating_expenses = 0
-                    period_desc = ""
+                    pass
+                return {"net_profit": 0, "trading_income": 0, "operating_expenses": 0, "period": ""}
+            
+            # Process in batches of 8 for speed
+            BATCH_SIZE = 8
+            pl_results = [None] * len(entities)
+            for i in range(0, len(entities), BATCH_SIZE):
+                batch = entities[i:i + BATCH_SIZE]
+                batch_results = await asyncio.gather(*[fetch_pl(e) for e in batch])
+                for j, result in enumerate(batch_results):
+                    pl_results[i + j] = result
+            
+            # Step 3: Combine results
+            results = []
+            for idx, e in enumerate(entities):
+                clients = e.get("clients", [])
+                primary_client = clients[0] if clients else {}
+                pl = pl_results[idx] or {"net_profit": 0, "trading_income": 0, "operating_expenses": 0, "period": ""}
                 
                 results.append({
-                    "id": entity_id,
+                    "id": e.get("id"),
                     "name": e.get("name"),
                     "type": e.get("type", ""),
                     "client_name": primary_client.get("name", e.get("name")),
                     "client_email": primary_client.get("email", ""),
-                    "net_profit": round(net_profit, 2),
-                    "trading_income": round(trading_income, 2),
-                    "operating_expenses": round(operating_expenses, 2),
-                    "period": period_desc,
+                    "net_profit": round(pl["net_profit"], 2),
+                    "trading_income": round(pl["trading_income"], 2),
+                    "operating_expenses": round(pl["operating_expenses"], 2),
+                    "period": pl["period"],
                 })
             
             return {

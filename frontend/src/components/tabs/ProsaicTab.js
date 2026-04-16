@@ -10,19 +10,40 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
   const [selectedEntities, setSelectedEntities] = useState(new Set());
   const [fetched, setFetched] = useState(false);
   const [periodType, setPeriodType] = useState('last-financial-year');
+  const [fetchProgress, setFetchProgress] = useState('');
 
   const handleFetchEntities = async () => {
     setLoading(true);
+    setFetchProgress('Connecting to Prosaic...');
     try {
+      // Start a timer to show animated progress
+      let step = 0;
+      const steps = [
+        'Connecting to Prosaic...',
+        'Loading entities...',
+        'Fetching profit & loss reports...',
+        'Crunching the numbers...',
+        'Almost there...',
+      ];
+      const timer = setInterval(() => {
+        step = Math.min(step + 1, steps.length - 1);
+        setFetchProgress(steps[step]);
+      }, 3000);
+
       const response = await axios.get(`${API_URL}/prosaic/entities-with-profit`, {
         params: { period_type: periodType }
       });
+
+      clearInterval(timer);
+
       if (response.data.success) {
         setEntities(response.data.entities);
         setFetched(true);
         setSelectedEntities(new Set());
+        setFetchProgress('');
       }
     } catch (error) {
+      setFetchProgress('');
       alert('Failed to fetch entities from Prosaic: ' + (error.response?.data?.detail || error.message));
     } finally {
       setLoading(false);
@@ -120,6 +141,15 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
           <button className="btn btn-prosaic" onClick={handleFetchEntities} disabled={loading}>
             {loading ? 'Fetching...' : <><FiDownload /> Fetch Entities & Profit</>}
           </button>
+
+          {loading && fetchProgress && (
+            <div className="prosaic-progress">
+              <div className="prosaic-progress-bar">
+                <div className="prosaic-progress-fill"></div>
+              </div>
+              <span className="prosaic-progress-text">{fetchProgress}</span>
+            </div>
+          )}
         </div>
       </div>
 
