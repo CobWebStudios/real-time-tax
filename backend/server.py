@@ -475,16 +475,16 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
         last_day = calendar.monthrange(now.year, now.month)[1]
         profit_period = f"Your Profit from 1 April 2026 to {last_day} {now.strftime('%B')} {now.year}"
     
-    # Calculate remaining weeks from as_of_date to end of financial year (31 March 2027)
-    fy_end = datetime(2027, 3, 31)
-    remaining_days = (fy_end - d).days
-    remaining_weeks = max(remaining_days / 7, 1)  # At least 1 week to avoid division by zero
-    remaining_weeks_display = max(int(round(remaining_weeks)), 1)
-    weekly_spending = record['after_tax_income'] / remaining_weeks if remaining_weeks > 0 else record['after_tax_income']
+    # Calculate weeks in the profit period (1 April 2026 to as_of_date)
+    fy_start = datetime(2026, 4, 1)
+    period_days = (d - fy_start).days + 1  # Include the as_of_date itself
+    period_weeks = max(period_days / 7, 1)  # At least 1 week to avoid division by zero
+    period_weeks_display = max(int(round(period_weeks)), 1)
+    weekly_spending = record['after_tax_income'] / period_weeks if period_weeks > 0 else record['after_tax_income']
     
-    # Format the weekly period label
+    # Format the weekly period label (matches the profit period)
     as_of_display = d.strftime('%-d %B %Y')
-    weekly_period_label = f"{as_of_display} – 31 March 2027 ({remaining_weeks_display} weeks remaining)"
+    weekly_period_label = f"1 April 2026 to {as_of_display} ({period_weeks_display} weeks)"
     
     provisional_tax = record.get('provisional_tax', 0) or 0
     withholding_tax = record.get('withholding_tax', 0) or 0

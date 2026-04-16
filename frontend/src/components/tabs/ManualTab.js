@@ -234,32 +234,32 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
             <span className="weekly-period">
               {(() => {
                 const asOf = selectedCalculation.as_of_date;
-                const fyEnd = new Date(2027, 2, 31); // 31 March 2027
+                const fyStart = new Date(2026, 3, 1); // 1 April 2026
                 let refDate;
                 if (asOf) {
                   refDate = new Date(asOf + 'T00:00:00');
                 } else {
                   refDate = new Date();
                 }
-                const remainingDays = Math.max(Math.ceil((fyEnd - refDate) / (1000 * 60 * 60 * 24)), 7);
-                const remainingWeeks = Math.max(Math.round(remainingDays / 7), 1);
+                const periodDays = Math.max(Math.ceil((refDate - fyStart) / (1000 * 60 * 60 * 24)) + 1, 7);
+                const periodWeeks = Math.max(Math.round(periodDays / 7), 1);
                 const asOfDisplay = refDate.toLocaleDateString('en-NZ', { day: 'numeric', month: 'long', year: 'numeric' });
-                return `${asOfDisplay} to 31 March 2027 (${remainingWeeks} weeks remaining)`;
+                return `1 April 2026 to ${asOfDisplay} (${periodWeeks} weeks)`;
               })()}
             </span>
             <span className="weekly-amount">
               {(() => {
                 const asOf = selectedCalculation.as_of_date;
-                const fyEnd = new Date(2027, 2, 31);
+                const fyStart = new Date(2026, 3, 1); // 1 April 2026
                 let refDate;
                 if (asOf) {
                   refDate = new Date(asOf + 'T00:00:00');
                 } else {
                   refDate = new Date();
                 }
-                const remainingDays = Math.max(Math.ceil((fyEnd - refDate) / (1000 * 60 * 60 * 24)), 7);
-                const remainingWeeks = Math.max(remainingDays / 7, 1);
-                return formatCurrency(selectedCalculation.after_tax_income / remainingWeeks);
+                const periodDays = Math.max(Math.ceil((refDate - fyStart) / (1000 * 60 * 60 * 24)) + 1, 7);
+                const periodWeeks = Math.max(periodDays / 7, 1);
+                return formatCurrency(selectedCalculation.after_tax_income / periodWeeks);
               })()} per week
             </span>
             <span className="weekly-hint">This is the most you should be spending each week to stay within your means. Anything above this and you may not have enough to cover your tax bill.</span>
