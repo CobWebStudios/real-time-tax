@@ -1,9 +1,16 @@
 import React from 'react';
-import { FiUploadCloud, FiHash, FiClock } from 'react-icons/fi';
+import { FiUploadCloud, FiHash, FiClock, FiDollarSign } from 'react-icons/fi';
 
 function Navigation({ activeTab, setActiveTab, calculationsCount }) {
   return (
     <nav className="nav">
+      <button
+        className={`nav-tab ${activeTab === 'prosaic' ? 'active' : ''}`}
+        onClick={() => setActiveTab('prosaic')}
+      >
+        <FiDollarSign />
+        Prosaic
+      </button>
       <button
         className={`nav-tab ${activeTab === 'xero' ? 'active' : ''}`}
         onClick={() => setActiveTab('xero')}

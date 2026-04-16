@@ -10,6 +10,7 @@ import XeroTab from './components/tabs/XeroTab';
 import ExcelTab from './components/tabs/ExcelTab';
 import ManualTab from './components/tabs/ManualTab';
 import HistoryTab from './components/tabs/HistoryTab';
+import ProsaicTab from './components/tabs/ProsaicTab';
 import XeroClientsModal from './components/modals/XeroClientsModal';
 import UploadPreviewModal from './components/modals/UploadPreviewModal';
 import EmailPreviewModal from './components/modals/EmailPreviewModal';
@@ -17,7 +18,7 @@ import EmailPreviewModal from './components/modals/EmailPreviewModal';
 const API_URL = '/api';
 
 function App() {
-  const [activeTab, setActiveTab] = useState('xero');
+  const [activeTab, setActiveTab] = useState('prosaic');
   const [loading, setLoading] = useState(false);
   const [calculations, setCalculations] = useState([]);
   const [taxBrackets, setTaxBrackets] = useState(null);
@@ -438,6 +439,14 @@ function App() {
             onEmailPreview={handleEmailPreview}
             onDeleteCalculation={handleDeleteCalculation}
             onDeleteAllCalculations={handleDeleteAllCalculations}
+          />
+        )}
+
+        {activeTab === 'prosaic' && (
+          <ProsaicTab
+            loading={loading}
+            setLoading={setLoading}
+            onImportComplete={() => { fetchCalculations(); setActiveTab('history'); }}
           />
         )}
       </main>

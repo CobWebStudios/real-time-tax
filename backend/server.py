@@ -1413,6 +1413,181 @@ async def import_xero_clients(client_ids: List[str] = None):
         "is_demo": True
     }
 
+# ==================== PROSAIC INTEGRATION ====================
+
+PROSAIC_API_KEY = os.environ.get("PROSAIC_API_KEY", "")
+PROSAIC_BASE_URL = os.environ.get("PROSAIC_BASE_URL", "https://beta.prosaic.works/api/public/v1")
+
+@api_router.get("/prosaic/status")
+async def prosaic_status():
+    """Check if Prosaic API is configured."""
+    return {
+        "configured": bool(PROSAIC_API_KEY),
+        "base_url": PROSAIC_BASE_URL
+    }
+
+@api_router.get("/prosaic/entities")
+async def prosaic_entities():
+    """Fetch all entities from Prosaic."""
+    if not PROSAIC_API_KEY:
+        raise HTTPException(status_code=400, detail="Prosaic API key not configured")
+    
+    try:
+        async with httpx.AsyncClient(timeout=30) as client_http:
+            response = await client_http.get(
+                f"{PROSAIC_BASE_URL}/entities",
+                headers={"Authorization": f"Bearer {PROSAIC_API_KEY}"}
+            )
+            
+            if response.status_code != 200:
+                raise HTTPException(status_code=response.status_code, detail=f"Prosaic API error: {response.text[:300]}")
+            
+            data = response.json()
+            entities = data.get("data", [])
+            
+            result = []
+            for e in entities:
+                clients = e.get("clients", [])
+                primary_client = clients[0] if clients else {}
+                result.append({
+                    "id": e.get("id"),
+                    "name": e.get("name"),
+                    "type": e.get("type", ""),
+                    "client_name": primary_client.get("name", e.get("name")),
+                    "client_email": primary_client.get("email", ""),
+                    "trading_name": primary_client.get("tradingName", ""),
+                })
+            
+            return {
+                "success": True,
+                "entity_count": len(result),
+                "entities": result
+            }
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to connect to Prosaic: {str(exc)}")
+
+@api_router.get("/prosaic/entities/{entity_id}/profit-loss")
+async def prosaic_profit_loss(entity_id: str, period_type: str = "this-financial-year"):
+    """Fetch Profit & Loss report for a specific entity."""
+    if not PROSAIC_API_KEY:
+        raise HTTPException(status_code=400, detail="Prosaic API key not configured")
+    
+    try:
+        async with httpx.AsyncClient(timeout=30) as client_http:
+            response = await client_http.get(
+                f"{PROSAIC_BASE_URL}/entities/{entity_id}/reports/profit-loss",
+                params={
+                    "periodType": period_type,
+                    "comparison": "none",
+                    "includeZeroBalances": "false"
+                },
+                headers={"Authorization": f"Bearer {PROSAIC_API_KEY}"}
+            )
+            
+            if response.status_code != 200:
+                raise HTTPException(status_code=response.status_code, detail=f"Prosaic API error: {response.text[:300]}")
+            
+            data = response.json()
+            metadata = data.get("metadata", {})
+            totals = data.get("totals", {})
+            
+            trading_income = float(data.get("tradingIncome", {}).get("total", 0))
+            cost_of_sales = float(data.get("costOfSales", {}).get("total", 0))
+            other_income = float(data.get("otherIncome", {}).get("total", 0))
+            operating_expenses = float(data.get("operatingExpenses", {}).get("total", 0))
+            gross_profit = float(totals.get("grossProfit", 0))
+            net_profit = float(totals.get("netProfit", 0))
+            
+            return {
+                "success": True,
+                "entity_name": metadata.get("entityName"),
+                "period": metadata.get("periodDescription"),
+                "start_date": metadata.get("startDate"),
+                "end_date": metadata.get("endDate"),
+                "trading_income": round(trading_income, 2),
+                "cost_of_sales": round(cost_of_sales, 2),
+                "other_income": round(other_income, 2),
+                "operating_expenses": round(operating_expenses, 2),
+                "gross_profit": round(gross_profit, 2),
+                "net_profit": round(net_profit, 2)
+            }
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to connect to Prosaic: {str(exc)}")
+
+@api_router.get("/prosaic/entities-with-profit")
+async def prosaic_entities_with_profit(period_type: str = "last-financial-year"):
+    """Fetch all entities with their P&L net profit in one call."""
+    if not PROSAIC_API_KEY:
+        raise HTTPException(status_code=400, detail="Prosaic API key not configured")
+    
+    try:
+        async with httpx.AsyncClient(timeout=60) as client_http:
+            # Step 1: Get entities
+            ent_response = await client_http.get(
+                f"{PROSAIC_BASE_URL}/entities",
+                headers={"Authorization": f"Bearer {PROSAIC_API_KEY}"}
+            )
+            if ent_response.status_code != 200:
+                raise HTTPException(status_code=ent_response.status_code, detail="Failed to fetch entities")
+            
+            entities = ent_response.json().get("data", [])
+            
+            # Step 2: Fetch P&L for each entity
+            results = []
+            for e in entities:
+                entity_id = e.get("id")
+                clients = e.get("clients", [])
+                primary_client = clients[0] if clients else {}
+                
+                try:
+                    pl_response = await client_http.get(
+                        f"{PROSAIC_BASE_URL}/entities/{entity_id}/reports/profit-loss",
+                        params={
+                            "periodType": period_type,
+                            "comparison": "none",
+                            "includeZeroBalances": "false"
+                        },
+                        headers={"Authorization": f"Bearer {PROSAIC_API_KEY}"}
+                    )
+                    
+                    if pl_response.status_code == 200:
+                        pl_data = pl_response.json()
+                        net_profit = float(pl_data.get("totals", {}).get("netProfit", 0))
+                        trading_income = float(pl_data.get("tradingIncome", {}).get("total", 0))
+                        operating_expenses = float(pl_data.get("operatingExpenses", {}).get("total", 0))
+                        period_desc = pl_data.get("metadata", {}).get("periodDescription", "")
+                    else:
+                        net_profit = 0
+                        trading_income = 0
+                        operating_expenses = 0
+                        period_desc = ""
+                except Exception:
+                    net_profit = 0
+                    trading_income = 0
+                    operating_expenses = 0
+                    period_desc = ""
+                
+                results.append({
+                    "id": entity_id,
+                    "name": e.get("name"),
+                    "type": e.get("type", ""),
+                    "client_name": primary_client.get("name", e.get("name")),
+                    "client_email": primary_client.get("email", ""),
+                    "net_profit": round(net_profit, 2),
+                    "trading_income": round(trading_income, 2),
+                    "operating_expenses": round(operating_expenses, 2),
+                    "period": period_desc,
+                })
+            
+            return {
+                "success": True,
+                "entity_count": len(results),
+                "entities": results,
+                "period_type": period_type
+            }
+    except httpx.RequestError as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to connect to Prosaic: {str(exc)}")
+
 # Include the router in the main app
 app.include_router(api_router)
 

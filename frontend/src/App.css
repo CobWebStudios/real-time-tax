@@ -1202,3 +1202,166 @@
 .preview-amount-value.credit {
   color: #1565c0;
 }
+
+/* Prosaic Styles */
+.prosaic-card {
+  background: white;
+}
+
+.prosaic-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.prosaic-logo {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: white;
+  padding: 10px 16px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.prosaic-info h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.prosaic-info p {
+  margin: 4px 0 0;
+  color: #666;
+  font-size: 14px;
+}
+
+.prosaic-controls {
+  margin-top: 10px;
+}
+
+.btn-prosaic {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  justify-content: center;
+}
+
+.btn-prosaic:hover {
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+}
+
+.btn-prosaic:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.prosaic-entity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 500px;
+  overflow-y: auto;
+}
+
+.prosaic-entity-card {
+  padding: 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.prosaic-entity-card:hover {
+  border-color: #8b5cf6;
+  background: #faf5ff;
+}
+
+.prosaic-entity-card.selected {
+  border-color: #6366f1;
+  background: #eef2ff;
+}
+
+.prosaic-entity-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.prosaic-entity-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.prosaic-entity-info strong {
+  font-size: 14px;
+}
+
+.entity-type-badge {
+  font-size: 11px;
+  color: #8b5cf6;
+  background: #f3e8ff;
+  padding: 2px 8px;
+  border-radius: 4px;
+  text-transform: capitalize;
+  align-self: flex-start;
+}
+
+.prosaic-entity-profit {
+  text-align: right;
+  min-width: 120px;
+}
+
+.profit-positive {
+  color: #16a34a;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.profit-negative {
+  color: #dc2626;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.profit-zero {
+  color: #9ca3af;
+  font-size: 13px;
+}
+
+.prosaic-entity-details {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #e5e7eb;
+}
+
+.prosaic-detail-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.prosaic-detail-row label {
+  font-size: 13px;
+  color: #555;
+  min-width: 60px;
+  font-weight: 500;
+}
+
+.prosaic-financials {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: #888;
+  margin-bottom: 8px;
+}

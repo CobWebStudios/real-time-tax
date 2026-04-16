@@ -1,0 +1,228 @@
+import React, { useState } from 'react';
+import axios from 'axios';
+import { FiDownload, FiCheckCircle, FiDollarSign } from 'react-icons/fi';
+import { formatCurrency } from '../../utils/formatters';
+
+const API_URL = '/api';
+
+function ProsaicTab({ loading, setLoading, onImportComplete }) {
+  const [entities, setEntities] = useState([]);
+  const [selectedEntities, setSelectedEntities] = useState(new Set());
+  const [fetched, setFetched] = useState(false);
+  const [periodType, setPeriodType] = useState('last-financial-year');
+
+  const handleFetchEntities = async () => {
+    setLoading(true);
+    try {
+      const response = await axios.get(`${API_URL}/prosaic/entities-with-profit`, {
+        params: { period_type: periodType }
+      });
+      if (response.data.success) {
+        setEntities(response.data.entities);
+        setFetched(true);
+        setSelectedEntities(new Set());
+      }
+    } catch (error) {
+      alert('Failed to fetch entities from Prosaic: ' + (error.response?.data?.detail || error.message));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const toggleSelection = (id) => {
+    const newSet = new Set(selectedEntities);
+    if (newSet.has(id)) {
+      newSet.delete(id);
+    } else {
+      newSet.add(id);
+    }
+    setSelectedEntities(newSet);
+  };
+
+  const selectAll = () => {
+    if (selectedEntities.size === entities.length) {
+      setSelectedEntities(new Set());
+    } else {
+      setSelectedEntities(new Set(entities.map(e => e.id)));
+    }
+  };
+
+  const handleImport = async () => {
+    const selected = entities.filter(e => selectedEntities.has(e.id));
+    const withProfit = selected.filter(e => e.net_profit > 0);
+
+    if (withProfit.length === 0) {
+      alert('No selected entities have positive profit. Please select entities with profit > $0.');
+      return;
+    }
+
+    const clients = withProfit.map(e => ({
+      client_name: e.client_name || e.name,
+      client_email: e.client_email || '',
+      profit: e.net_profit,
+    }));
+
+    const missingEmail = clients.filter(c => !c.client_email);
+    if (missingEmail.length > 0) {
+      alert(`Missing email for: ${missingEmail.map(c => c.client_name).join(', ')}\n\nPlease add emails before importing.`);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await axios.post(`${API_URL}/bulk-calculate`, { clients });
+      if (response.data.success) {
+        alert(`Successfully imported ${response.data.processed} entities and calculated their taxes!`);
+        onImportComplete();
+        setSelectedEntities(new Set());
+      }
+    } catch (error) {
+      alert('Failed to import: ' + (error.response?.data?.detail || error.message));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateEntityField = (id, field, value) => {
+    setEntities(prev => prev.map(e =>
+      e.id === id ? { ...e, [field]: value } : e
+    ));
+  };
+
+  return (
+    <div className="tab-content">
+      <div className="card prosaic-card">
+        <div className="prosaic-header">
+          <div className="prosaic-logo">prosaic</div>
+          <div className="prosaic-info">
+            <h2>Prosaic Accounting</h2>
+            <p>Import client profit data directly from Prosaic</p>
+          </div>
+        </div>
+
+        <div className="prosaic-controls">
+          <div className="form-group" style={{ marginBottom: '12px' }}>
+            <label>Financial Period</label>
+            <select
+              value={periodType}
+              onChange={(e) => setPeriodType(e.target.value)}
+              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', width: '100%' }}
+            >
+              <option value="this-financial-year">This Financial Year (2026/2027)</option>
+              <option value="last-financial-year">Last Financial Year (2025/2026)</option>
+              <option value="this-month">This Month</option>
+              <option value="last-month">Last Month</option>
+              <option value="this-quarter">This Quarter</option>
+              <option value="last-quarter">Last Quarter</option>
+            </select>
+          </div>
+
+          <button className="btn btn-prosaic" onClick={handleFetchEntities} disabled={loading}>
+            {loading ? 'Fetching...' : <><FiDownload /> Fetch Entities & Profit</>}
+          </button>
+        </div>
+      </div>
+
+      {fetched && entities.length > 0 && (
+        <div className="card">
+          <div className="modal-actions" style={{ marginBottom: '12px' }}>
+            <button className="btn-link" onClick={selectAll}>
+              <input
+                type="checkbox"
+                checked={selectedEntities.size === entities.length && entities.length > 0}
+                readOnly
+              />
+              Select All ({entities.length})
+            </button>
+            {selectedEntities.size > 0 && (
+              <button className="btn btn-primary btn-sm" onClick={handleImport} disabled={loading}>
+                {loading ? 'Importing...' : <><FiCheckCircle /> Calculate Tax ({selectedEntities.size})</>}
+              </button>
+            )}
+          </div>
+
+          <div className="prosaic-entity-list">
+            {entities.map((entity) => (
+              <div
+                key={entity.id}
+                className={`prosaic-entity-card ${selectedEntities.has(entity.id) ? 'selected' : ''}`}
+                onClick={() => toggleSelection(entity.id)}
+              >
+                <div className="prosaic-entity-header">
+                  <input
+                    type="checkbox"
+                    checked={selectedEntities.has(entity.id)}
+                    readOnly
+                  />
+                  <div className="prosaic-entity-info">
+                    <strong>{entity.name}</strong>
+                    <span className="entity-type-badge">{entity.type}</span>
+                  </div>
+                  <div className="prosaic-entity-profit">
+                    {entity.net_profit > 0 ? (
+                      <span className="profit-positive">{formatCurrency(entity.net_profit)}</span>
+                    ) : entity.net_profit < 0 ? (
+                      <span className="profit-negative">-{formatCurrency(Math.abs(entity.net_profit))}</span>
+                    ) : (
+                      <span className="profit-zero">No data</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="prosaic-entity-details" onClick={(e) => e.stopPropagation()}>
+                  <div className="prosaic-detail-row">
+                    <label>Email:</label>
+                    <input
+                      type="email"
+                      placeholder="client@example.com"
+                      value={entity.client_email || ''}
+                      onChange={(e) => updateEntityField(entity.id, 'client_email', e.target.value)}
+                      style={{
+                        flex: 1,
+                        padding: '5px 8px',
+                        border: '1px solid #ddd',
+                        borderRadius: '6px',
+                        fontSize: '13px',
+                        backgroundColor: entity.client_email ? '#fff' : '#fff8e1'
+                      }}
+                    />
+                  </div>
+                  {entity.trading_income > 0 && (
+                    <div className="prosaic-financials">
+                      <span>Income: {formatCurrency(entity.trading_income)}</span>
+                      <span>Expenses: {formatCurrency(entity.operating_expenses)}</span>
+                    </div>
+                  )}
+                  <div className="prosaic-detail-row">
+                    <label>Profit:</label>
+                    <div className="input-with-prefix small">
+                      <span className="prefix">$</span>
+                      <input
+                        type="number"
+                        placeholder="0.00"
+                        value={entity.net_profit || ''}
+                        onChange={(e) => updateEntityField(entity.id, 'net_profit', parseFloat(e.target.value) || 0)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {fetched && entities.length === 0 && (
+        <div className="card">
+          <div className="empty-state">
+            <FiDollarSign size={48} />
+            <h3>No entities found</h3>
+            <p>No entities were returned from Prosaic</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default ProsaicTab;
