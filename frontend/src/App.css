@@ -5,7 +5,7 @@
 
 /* Header */
 .header {
-  background: linear-gradient(135deg, #1a5f2a 0%, #2d8a3e 100%);
+  background: linear-gradient(135deg, #b8860b 0%, #d4a017 100%);
   padding: 20px 24px;
   color: white;
 }
@@ -47,11 +47,11 @@
 }
 
 .nav-tab:hover {
-  color: #1a5f2a;
+  color: #b8860b;
 }
 
 .nav-tab.active {
-  color: #1a5f2a;
+  color: #b8860b;
   border-bottom-color: #1a5f2a;
 }
 
@@ -178,7 +178,7 @@
 }
 
 .status-badge.success {
-  color: #28a745;
+  color: #d4a017;
 }
 
 .xero-buttons {
@@ -208,12 +208,12 @@
 }
 
 .btn-primary {
-  background: #1a5f2a;
+  background: #d4a017;
   color: white;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #155022;
+  background: #b8860b;
 }
 
 .btn-xero {
@@ -228,11 +228,11 @@
 .btn-outline {
   background: white;
   border: 2px solid #1a5f2a;
-  color: #1a5f2a;
+  color: #b8860b;
 }
 
 .btn-outline:hover:not(:disabled) {
-  background: #f0fff4;
+  background: #fdf8e8;
 }
 
 .btn-outline-xero {
@@ -265,7 +265,7 @@
   gap: 8px;
   background: none;
   border: none;
-  color: #1a5f2a;
+  color: #b8860b;
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
@@ -313,7 +313,7 @@
 .step-number {
   width: 32px;
   height: 32px;
-  background: #1a5f2a;
+  background: #d4a017;
   color: white;
   border-radius: 50%;
   display: flex;
@@ -335,7 +335,7 @@
 
 /* Tax Info Card */
 .tax-info-card {
-  background: #1a5f2a;
+  background: #d4a017;
   color: white;
 }
 
@@ -374,7 +374,7 @@
 
 .form-group input:focus {
   outline: none;
-  border-color: #1a5f2a;
+  border-color: #d4a017;
   background: white;
 }
 
@@ -388,7 +388,7 @@
 }
 
 .input-with-prefix:focus-within {
-  border-color: #1a5f2a;
+  border-color: #d4a017;
   background: white;
 }
 
@@ -428,7 +428,7 @@
 
 /* Result Card */
 .result-card {
-  border-left: 4px solid #1a5f2a;
+  border-left: 4px solid #d4a017;
 }
 
 .result-card .client-name {
@@ -463,7 +463,7 @@
 }
 
 .result-item .value.success {
-  color: #28a745;
+  color: #d4a017;
 }
 
 /* Bulk Actions */
@@ -549,7 +549,7 @@
 
 .badge.success {
   background: #d4edda;
-  color: #28a745;
+  color: #d4a017;
 }
 
 .calc-details {
@@ -572,7 +572,7 @@
 }
 
 .detail-row .success {
-  color: #28a745;
+  color: #d4a017;
   font-weight: 600;
 }
 
@@ -673,12 +673,12 @@
 }
 
 .xero-client-card:hover {
-  border-color: #1a5f2a;
+  border-color: #d4a017;
 }
 
 .xero-client-card.selected {
-  border-color: #1a5f2a;
-  background: #f0fff4;
+  border-color: #d4a017;
+  background: #fdf8e8;
 }
 
 .xero-client-header {
@@ -707,8 +707,8 @@
 }
 
 .industry-badge {
-  background: #e8f5e9;
-  color: #1a5f2a;
+  background: #fdf8e8;
+  color: #b8860b;
   padding: 4px 10px;
   border-radius: 12px;
   font-size: 11px;
@@ -741,7 +741,7 @@
 }
 
 .xero-client-financials .profit {
-  color: #1a5f2a;
+  color: #b8860b;
 }
 
 .xero-client-profit-input {
@@ -767,7 +767,7 @@
   padding: 10px 12px;
   font-size: 16px;
   font-weight: 600;
-  color: #1a5f2a;
+  color: #b8860b;
 }
 
 .input-with-prefix.small {
@@ -804,7 +804,7 @@
 }
 
 .preview-item .profit {
-  color: #1a5f2a;
+  color: #b8860b;
   font-weight: 600;
   margin-top: 4px;
 }
@@ -855,7 +855,7 @@
 
 .email-status-notice.success {
   background: #d4edda;
-  color: #155724;
+  color: #8b6914;
 }
 
 .email-status-notice.warning {
@@ -1019,8 +1019,8 @@
 }
 
 .residual-tax-box.refund {
-  background: #e8f5e9;
-  border: 1px solid #a5d6a7;
+  background: #fdf8e8;
+  border: 1px solid #f0d77b;
 }
 
 .residual-label {
@@ -1033,7 +1033,7 @@
 }
 
 .residual-tax-box.refund .residual-label {
-  color: #2e7d32;
+  color: #b8860b;
 }
 
 .residual-amount {
@@ -1046,7 +1046,7 @@
 }
 
 .residual-tax-box.refund .residual-amount {
-  color: #2e7d32;
+  color: #b8860b;
 }
 
 /* Spending Money Box */
@@ -1056,8 +1056,8 @@
   align-items: center;
   padding: 20px;
   margin-top: 16px;
-  background: linear-gradient(135deg, #e8f5e9, #c8e6c9);
-  border: 2px solid #66bb6a;
+  background: linear-gradient(135deg, #fdf8e8, #fef3cd);
+  border: 2px solid #ffc107;
   border-radius: 12px;
   text-align: center;
 }
@@ -1065,7 +1065,7 @@
 .spending-label {
   font-size: 13px;
   font-weight: 700;
-  color: #2e7d32;
+  color: #b8860b;
   text-transform: uppercase;
   letter-spacing: 1px;
 }
@@ -1073,13 +1073,13 @@
 .spending-amount {
   font-size: 32px;
   font-weight: 800;
-  color: #1b5e20;
+  color: #8b6914;
   margin: 4px 0;
 }
 
 .spending-hint {
   font-size: 12px;
-  color: #388e3c;
+  color: #a07c1c;
 }
 
 /* History spending row */
