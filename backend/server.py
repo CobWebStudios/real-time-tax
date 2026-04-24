@@ -836,7 +836,29 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                 </tr>
                             </table>
                             
-                            {prov_schedule_html}
+                            <!-- YTD Explainer -->
+                            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 12px 0 0 0;">
+                                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background-color: #f0f4f8; border: 1px solid #c8d6e5; border-radius: 8px;">
+                                            <tr>
+                                                <td style="padding: 16px;">
+                                                    <p style="color: #333; font-size: 13px; font-weight: 700; margin: 0 0 8px 0;">What does YTD mean in this report?</p>
+                                                    <p style="color: #555; font-size: 12px; line-height: 1.6; margin: 0 0 10px 0;">
+                                                        YTD stands for <strong>Year to Date</strong>. All figures in this report are based on your cumulative profit for the period:
+                                                    </p>
+                                                    <p style="color: #0d47a1; font-size: 15px; font-weight: 700; margin: 0 0 10px 0; text-align: center; padding: 10px; background: #e3f2fd; border-radius: 6px;">
+                                                        {start_display} &ndash; {end_display}
+                                                    </p>
+                                                    <p style="color: #555; font-size: 12px; line-height: 1.6; margin: 0;">
+                                                        This means the income tax and ACC levy estimates above reflect your <strong>total earnings from {start_display} to {end_display}</strong>, not just a single month or quarter. As your profit grows throughout the year, these estimates will change and your tax bracket may shift upward.
+                                                    </p>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
                             
                             <!-- Reminder -->
                             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
