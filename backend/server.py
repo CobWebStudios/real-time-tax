@@ -498,6 +498,65 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     # Format the weekly period label (matches the profit period)
     weekly_period_label = f"{start_display} to {end_display} ({period_weeks_display} weeks)"
     
+    # Calculate tax bracket breakdown for display in the email
+    profit = record.get('profit', 0)
+    income_tax_val, tax_breakdown = calculate_income_tax(profit)
+    acc_levy_val = record.get('acc_levy', 0)
+    liable_earnings = min(profit, CURRENT_ACC_RATES["max_liable_earnings"])
+    acc_rate = CURRENT_ACC_RATES["earners_levy_rate"]
+    effective_rate = record.get('effective_rate', 0)
+    after_tax = record.get('after_tax_income', 0)
+    
+    # Build tax bracket breakdown rows
+    bracket_rows_html = ""
+    for b in tax_breakdown:
+        min_str = f"${b.min_income:,.0f}"
+        max_str = f"${b.max_income:,.0f}" if b.max_income else "and over"
+        if b.max_income:
+            range_str = f"{min_str} – {max_str}"
+        else:
+            range_str = f"{min_str} {max_str}"
+        bracket_rows_html += f"""
+                                    <tr>
+                                        <td style="padding: 5px 12px; font-size: 12px; color: #666; border-bottom: 1px solid #f0f0f0;">{range_str}</td>
+                                        <td style="padding: 5px 12px; font-size: 12px; color: #666; text-align: center; border-bottom: 1px solid #f0f0f0;">{b.rate:.1f}%</td>
+                                        <td style="padding: 5px 12px; font-size: 12px; color: #333; font-weight: 600; text-align: right; border-bottom: 1px solid #f0f0f0;">${b.tax_in_bracket:,.2f}</td>
+                                    </tr>"""
+    
+    bracket_section_html = f"""
+                            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 10px 0 4px 0;">
+                                        <p style="font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 6px 16px;">Income Tax Bracket Breakdown</p>
+                                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background: #fafafa; border-radius: 6px;">
+                                            <tr>
+                                                <td style="padding: 5px 12px; font-size: 10px; font-weight: 700; color: #aaa; text-transform: uppercase; border-bottom: 1px solid #e0e0e0;">Income Range</td>
+                                                <td style="padding: 5px 12px; font-size: 10px; font-weight: 700; color: #aaa; text-transform: uppercase; text-align: center; border-bottom: 1px solid #e0e0e0;">Rate</td>
+                                                <td style="padding: 5px 12px; font-size: 10px; font-weight: 700; color: #aaa; text-transform: uppercase; text-align: right; border-bottom: 1px solid #e0e0e0;">Tax</td>
+                                            </tr>{bracket_rows_html}
+                                            <tr>
+                                                <td colspan="2" style="padding: 6px 12px; font-size: 12px; font-weight: 700; color: #333;">Total Income Tax</td>
+                                                <td style="padding: 6px 12px; font-size: 13px; font-weight: 700; color: #dc3545; text-align: right;">${income_tax_val:,.2f}</td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
+                            
+                            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 4px 0 4px 0;">
+                                        <p style="font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; letter-spacing: 0.5px; margin: 0 0 6px 16px;">ACC Earners Levy</p>
+                                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background: #fafafa; border-radius: 6px;">
+                                            <tr>
+                                                <td style="padding: 6px 12px; font-size: 12px; color: #666;">Liable earnings: ${liable_earnings:,.2f} @ {acc_rate}%</td>
+                                                <td style="padding: 6px 12px; font-size: 13px; font-weight: 700; color: #dc3545; text-align: right;">${acc_levy_val:,.2f}</td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>"""
+    
     provisional_tax = record.get('provisional_tax', 0) or 0
     withholding_tax = record.get('withholding_tax', 0) or 0
     total_tax_paid = record.get('total_tax_paid', 0) or 0
@@ -718,6 +777,31 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                             
                             {tax_due_callout}
                             
+                            {bracket_section_html}
+                            
+                            <!-- After Tax Income / Effective Rate -->
+                            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 10px 0 4px 0;">
+                                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background: #f0f4f8; border: 1px solid #c8d6e5; border-radius: 6px;">
+                                            <tr>
+                                                <td style="padding: 10px 16px;">
+                                                    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+                                                        <tr>
+                                                            <td style="font-size: 13px; color: #555; padding: 4px 0;">After Tax Income</td>
+                                                            <td style="font-size: 14px; font-weight: 700; color: #2d8a3e; text-align: right; padding: 4px 0;">NZ${after_tax:,.2f}</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="font-size: 12px; color: #888; padding: 2px 0;">Effective Tax Rate</td>
+                                                            <td style="font-size: 12px; color: #888; text-align: right; padding: 2px 0;">{effective_rate:.1f}%</td>
+                                                        </tr>
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>
                             
                             <!-- Weekly Spending Card -->
                             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
