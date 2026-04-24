@@ -91,10 +91,53 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
       return;
     }
 
+    // Compute period start/end dates based on selected period type
+    let periodStart = null;
+    let periodEnd = null;
+    const now = new Date();
+    
+    if (periodType === 'custom') {
+      periodStart = customStartDate;
+      periodEnd = customEndDate;
+    } else if (periodType === 'last-month') {
+      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const last = new Date(now.getFullYear(), now.getMonth(), 0);
+      periodStart = first.toISOString().split('T')[0];
+      periodEnd = last.toISOString().split('T')[0];
+    } else if (periodType === 'this-month') {
+      const first = new Date(now.getFullYear(), now.getMonth(), 1);
+      const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      periodStart = first.toISOString().split('T')[0];
+      periodEnd = last.toISOString().split('T')[0];
+    } else if (periodType === 'last-quarter') {
+      const qm = Math.floor((now.getMonth()) / 3) * 3;
+      const first = new Date(now.getFullYear(), qm - 3, 1);
+      const last = new Date(now.getFullYear(), qm, 0);
+      periodStart = first.toISOString().split('T')[0];
+      periodEnd = last.toISOString().split('T')[0];
+    } else if (periodType === 'this-quarter') {
+      const qm = Math.floor((now.getMonth()) / 3) * 3;
+      const first = new Date(now.getFullYear(), qm, 1);
+      const last = new Date(now.getFullYear(), qm + 3, 0);
+      periodStart = first.toISOString().split('T')[0];
+      periodEnd = last.toISOString().split('T')[0];
+    } else if (periodType === 'this-financial-year') {
+      periodStart = '2026-04-01';
+      periodEnd = '2027-03-31';
+    } else if (periodType === 'last-financial-year') {
+      periodStart = '2025-04-01';
+      periodEnd = '2026-03-31';
+    } else if (periodType === 'year-to-date') {
+      periodStart = now.getMonth() >= 3 ? `${now.getFullYear()}-04-01` : `${now.getFullYear()-1}-04-01`;
+      periodEnd = now.toISOString().split('T')[0];
+    }
+
     const clients = withProfit.map(e => ({
       client_name: e.client_name || e.name,
       client_email: e.client_email || '',
       profit: e.net_profit,
+      period_start_date: periodStart,
+      as_of_date: periodEnd,
     }));
 
     const missingEmail = clients.filter(c => !c.client_email);

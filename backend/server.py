@@ -377,6 +377,7 @@ class TaxCalculationRecord(BaseModel):
     total_tax_paid: float = 0.0
     residual_tax: float = 0.0
     as_of_date: Optional[str] = None
+    period_start_date: Optional[str] = None
     gst_frequency: Optional[str] = None  # "2-monthly", "6-monthly", or "standard"
     created_at: datetime = Field(default_factory=datetime.utcnow)
     email_sent: bool = False
@@ -460,32 +461,42 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     """Generate email content for tax calculation."""
     subject = f"Your Tax Summary for {record['tax_year']} - Here's What You Need to Know"
     
-    # Generate dynamic profit period label
+    # Generate dynamic profit period label using actual start and end dates
     import calendar
+    period_start_date = record.get('period_start_date')
     as_of_date = record.get('as_of_date')
+    
+    # Determine the start date of the period
+    if period_start_date:
+        try:
+            start_d = datetime.strptime(period_start_date, "%Y-%m-%d")
+        except Exception:
+            start_d = datetime(2026, 4, 1)
+    else:
+        start_d = datetime(2026, 4, 1)
+    
+    # Determine the end date of the period
     if as_of_date:
         try:
             d = datetime.strptime(as_of_date, "%Y-%m-%d")
-            profit_period = f"Your Profit from 1 April 2026 to {d.strftime('%-d %B %Y')}"
         except Exception:
             d = datetime.utcnow()
-            profit_period = f"Your Profit from 1 April 2026 to {as_of_date}"
     else:
         now = datetime.utcnow()
         d = now
-        last_day = calendar.monthrange(now.year, now.month)[1]
-        profit_period = f"Your Profit from 1 April 2026 to {last_day} {now.strftime('%B')} {now.year}"
     
-    # Calculate weeks in the profit period (1 April 2026 to as_of_date)
-    fy_start = datetime(2026, 4, 1)
-    period_days = (d - fy_start).days + 1  # Include the as_of_date itself
+    start_display = start_d.strftime('%-d %B %Y')
+    end_display = d.strftime('%-d %B %Y')
+    profit_period = f"Your Profit from {start_display} to {end_display}"
+    
+    # Calculate weeks in the profit period (start_date to as_of_date)
+    period_days = (d - start_d).days + 1  # Include the end date itself
     period_weeks = max(period_days / 7, 1)  # At least 1 week to avoid division by zero
     period_weeks_display = max(int(round(period_weeks)), 1)
     weekly_spending = record['after_tax_income'] / period_weeks if period_weeks > 0 else record['after_tax_income']
     
     # Format the weekly period label (matches the profit period)
-    as_of_display = d.strftime('%-d %B %Y')
-    weekly_period_label = f"1 April 2026 to {as_of_display} ({period_weeks_display} weeks)"
+    weekly_period_label = f"{start_display} to {end_display} ({period_weeks_display} weeks)"
     
     provisional_tax = record.get('provisional_tax', 0) or 0
     withholding_tax = record.get('withholding_tax', 0) or 0
@@ -1019,6 +1030,7 @@ async def bulk_calculate(data: BulkCalculationRequest):
             provisional_tax = float(client.get("provisional_tax", 0))
             withholding_tax = float(client.get("withholding_tax", 0))
             as_of_date = client.get("as_of_date", None)
+            period_start_date = client.get("period_start_date", None)
             gst_frequency = client.get("gst_frequency", "2-monthly")
             
             if not name or not email or profit <= 0:
@@ -1044,6 +1056,7 @@ async def bulk_calculate(data: BulkCalculationRequest):
                 total_tax_paid=total_tax_paid,
                 residual_tax=residual_tax,
                 as_of_date=as_of_date,
+                period_start_date=period_start_date,
                 gst_frequency=gst_frequency,
                 batch_id=batch_id
             )
