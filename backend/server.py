@@ -589,7 +589,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
         prov_schedule_rows += f"""
                                     <tr>
                                         <td style="padding: 7px 12px; font-size: 13px; color: #555555; border-bottom: 1px solid #eee;">{period_label}</td>
-                                        <td style="padding: 7px 12px; font-size: 13px; font-weight: 600; color: #b8860b; text-align: right; border-bottom: 1px solid #eee;">{date_str}</td>
+                                        <td style="padding: 7px 12px; font-size: 13px; font-weight: 600; color: #c9a84c; text-align: right; border-bottom: 1px solid #eee;">{date_str}</td>
                                     </tr>"""
     
     prov_schedule_html = f"""
@@ -599,8 +599,8 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background-color: #fdf8e8; border: 2px solid #f0d77b; border-radius: 8px;">
                                             <tr>
                                                 <td style="padding: 14px 16px 10px 16px;">
-                                                    <p style="color: #b8860b; font-size: 12px; margin: 0 0 4px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">Provisional Tax Due Dates</p>
-                                                    <p style="color: #8b6914; font-size: 11px; margin: 0 0 10px 0;">{freq_label} &bull; As per IRD</p>
+                                                    <p style="color: #c9a84c; font-size: 12px; margin: 0 0 4px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">Provisional Tax Due Dates</p>
+                                                    <p style="color: #a0894a; font-size: 11px; margin: 0 0 10px 0;">{freq_label} &bull; As per IRD</p>
                                                     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
                                                         <tr>
                                                             <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; border-bottom: 2px solid #e8d48a;">Period</td>
@@ -678,8 +678,8 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                             <td style="padding: 0;">
                                 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
                                     <tr>
-                                        <td style="padding: 12px 16px; color: white; font-weight: bold; background: #b8860b; font-size: 14px; line-height: 1.3;">Tax Refund Expected</td>
-                                        <td style="padding: 12px 16px; color: white; text-align: right; font-size: 16px; font-weight: bold; background: #b8860b; line-height: 1.3;" width="40%">${abs(residual_tax):,.2f}</td>
+                                        <td style="padding: 12px 16px; color: white; font-weight: bold; background: #c9a84c; font-size: 14px; line-height: 1.3;">Tax Refund Expected</td>
+                                        <td style="padding: 12px 16px; color: white; text-align: right; font-size: 16px; font-weight: bold; background: #c9a84c; line-height: 1.3;" width="40%">${abs(residual_tax):,.2f}</td>
                                     </tr>
                                 </table>
                             </td>
@@ -707,7 +707,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                     
                     <!-- Header -->
                     <tr>
-                        <td style="background-color: #b8860b; padding: 24px 20px;">
+                        <td style="background-color: #c9a84c; padding: 24px 20px;">
                             <h1 style="color: #ffffff; margin: 0; font-size: 20px; line-height: 1.3;">Your Income Tax Summary</h1>
                             <p style="color: #f5e6b8; margin: 6px 0 0 0; font-size: 13px; line-height: 1.3;">New Zealand Tax Year {record['tax_year']}</p>
                             <p style="color: #ffffffcc; margin: 8px 0 0 0; font-size: 11px; line-height: 1.4; font-style: italic;">Note: This summary does not include GST calculations. GST is calculated depending on your filing frequency and will be sent separately via email.</p>
@@ -730,8 +730,8 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                     <td style="padding: 0;">
                                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
                                             <tr>
-                                                <td style="padding: 12px 16px; color: #ffffff; font-weight: bold; background-color: #b8860b; font-size: 13px; line-height: 1.3; border-radius: 6px 0 0 0;">{profit_period}</td>
-                                                <td style="padding: 12px 16px; color: #ffffff; text-align: right; font-size: 15px; font-weight: bold; background-color: #b8860b; line-height: 1.3; border-radius: 0 6px 0 0;" width="40%">NZ${record['profit']:,.2f}</td>
+                                                <td style="padding: 12px 16px; color: #ffffff; font-weight: bold; background-color: #c9a84c; font-size: 13px; line-height: 1.3; border-radius: 6px 0 0 0;">{profit_period}</td>
+                                                <td style="padding: 12px 16px; color: #ffffff; text-align: right; font-size: 15px; font-weight: bold; background-color: #c9a84c; line-height: 1.3; border-radius: 0 6px 0 0;" width="40%">NZ${record['profit']:,.2f}</td>
                                             </tr>
                                         </table>
                                     </td>
@@ -791,7 +791,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                                     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
                                                         <tr>
                                                             <td style="font-size: 13px; color: #555; padding: 4px 0;">After Tax Income</td>
-                                                            <td style="font-size: 14px; font-weight: 700; color: #b8860b; text-align: right; padding: 4px 0;">NZ${after_tax:,.2f}</td>
+                                                            <td style="font-size: 14px; font-weight: 700; color: #c9a84c; text-align: right; padding: 4px 0;">NZ${after_tax:,.2f}</td>
                                                         </tr>
                                                         <tr>
                                                             <td style="font-size: 12px; color: #888; padding: 2px 0;">Effective Tax Rate</td>
