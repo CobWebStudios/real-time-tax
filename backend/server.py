@@ -495,37 +495,31 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     
     # Build provisional tax payment schedule based on GST frequency
     gst_frequency = record.get('gst_frequency', '2-monthly') or '2-monthly'
-    total_prov_tax = record.get('total_deductions', 0)
     
     if gst_frequency == '6-monthly':
         prov_dates = [
-            ("28 October 2026", 1),
-            ("7 May 2027", 2),
+            ("28 October 2026", "P1"),
+            ("7 May 2027", "P2"),
         ]
-        num_instalments = 2
-        freq_label = "6-Monthly GST Filer"
+        freq_label = "6-Monthly GST Filer — 2 payments"
     else:  # Default to 2-monthly
         prov_dates = [
-            ("28 July 2026", 1),
-            ("28 September 2026", 2),
-            ("28 November 2026", 3),
-            ("28 January 2027", 4),
-            ("28 March 2027", 5),
-            ("28 May 2027", 6),
+            ("28 July 2026", "P1"),
+            ("28 September 2026", "P2"),
+            ("28 November 2026", "P3"),
+            ("28 January 2027", "P4"),
+            ("28 March 2027", "P5"),
+            ("28 May 2027", "P6"),
         ]
-        num_instalments = 6
-        freq_label = "2-Monthly GST Filer"
+        freq_label = "2-Monthly GST Filer — 6 payments"
     
-    instalment_amount = round(total_prov_tax / num_instalments, 2) if num_instalments > 0 else 0
-    
-    # Build provisional tax schedule HTML
+    # Build provisional tax schedule HTML (due date reminders only)
     prov_schedule_rows = ""
-    for date_str, num in prov_dates:
+    for date_str, period_label in prov_dates:
         prov_schedule_rows += f"""
                                     <tr>
-                                        <td style="padding: 6px 12px; font-size: 13px; color: #555555; border-bottom: 1px solid #eee;">{date_str}</td>
-                                        <td style="padding: 6px 12px; font-size: 13px; color: #555555; text-align: center; border-bottom: 1px solid #eee;">P{num}</td>
-                                        <td style="padding: 6px 12px; font-size: 13px; font-weight: 600; color: #b8860b; text-align: right; border-bottom: 1px solid #eee;">NZ${instalment_amount:,.2f}</td>
+                                        <td style="padding: 7px 12px; font-size: 13px; color: #555555; border-bottom: 1px solid #eee;">{period_label}</td>
+                                        <td style="padding: 7px 12px; font-size: 13px; font-weight: 600; color: #b8860b; text-align: right; border-bottom: 1px solid #eee;">{date_str}</td>
                                     </tr>"""
     
     prov_schedule_html = f"""
@@ -535,19 +529,15 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background-color: #fdf8e8; border: 2px solid #f0d77b; border-radius: 8px;">
                                             <tr>
                                                 <td style="padding: 14px 16px 10px 16px;">
-                                                    <p style="color: #b8860b; font-size: 12px; margin: 0 0 4px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">Provisional Tax Payment Schedule</p>
-                                                    <p style="color: #8b6914; font-size: 11px; margin: 0 0 10px 0;">{freq_label} &bull; {num_instalments} instalments of NZ${instalment_amount:,.2f}</p>
+                                                    <p style="color: #b8860b; font-size: 12px; margin: 0 0 4px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">Provisional Tax Due Dates</p>
+                                                    <p style="color: #8b6914; font-size: 11px; margin: 0 0 10px 0;">{freq_label} &bull; As per IRD</p>
                                                     <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
                                                         <tr>
-                                                            <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; border-bottom: 2px solid #e8d48a;">Due Date</td>
-                                                            <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; text-align: center; border-bottom: 2px solid #e8d48a;">Period</td>
-                                                            <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; text-align: right; border-bottom: 2px solid #e8d48a;">Amount</td>
+                                                            <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; border-bottom: 2px solid #e8d48a;">Period</td>
+                                                            <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; text-align: right; border-bottom: 2px solid #e8d48a;">Due Date</td>
                                                         </tr>{prov_schedule_rows}
-                                                        <tr>
-                                                            <td colspan="2" style="padding: 8px 12px; font-size: 13px; font-weight: 700; color: #333;">Total Provisional Tax</td>
-                                                            <td style="padding: 8px 12px; font-size: 14px; font-weight: 700; color: #b8860b; text-align: right;">NZ${total_prov_tax:,.2f}</td>
-                                                        </tr>
                                                     </table>
+                                                    <p style="color: #999; font-size: 10px; margin: 8px 0 0 0; line-height: 1.4;">Source: ird.govt.nz — Please confirm amounts with your tax advisor.</p>
                                                 </td>
                                             </tr>
                                         </table>
@@ -680,7 +670,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                     <td style="padding: 0;">
                                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
                                             <tr>
-                                                <td style="padding: 10px 16px; color: #333333; font-weight: bold; background-color: #e8f5e9; border-bottom: 1px solid #c8e6c9; font-size: 14px; line-height: 1.3;">Income Tax</td>
+                                                <td style="padding: 10px 16px; color: #333333; font-weight: bold; background-color: #e8f5e9; border-bottom: 1px solid #c8e6c9; font-size: 14px; line-height: 1.3;">YTD Income Tax Estimate</td>
                                                 <td style="padding: 10px 16px; color: #dc3545; text-align: right; font-size: 14px; font-weight: bold; background-color: #e8f5e9; border-bottom: 1px solid #c8e6c9; line-height: 1.3;" width="40%">${record['income_tax']:,.2f}</td>
                                             </tr>
                                         </table>
@@ -692,7 +682,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                     <td style="padding: 0;">
                                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
                                             <tr>
-                                                <td style="padding: 10px 16px; color: #333333; font-weight: bold; background-color: #ffffff; border-bottom: 1px solid #e0e0e0; font-size: 14px; line-height: 1.3;">ACC Earners' Levy</td>
+                                                <td style="padding: 10px 16px; color: #333333; font-weight: bold; background-color: #ffffff; border-bottom: 1px solid #e0e0e0; font-size: 14px; line-height: 1.3;">YTD ACC Earners Levy</td>
                                                 <td style="padding: 10px 16px; color: #dc3545; text-align: right; font-size: 14px; font-weight: bold; background-color: #ffffff; border-bottom: 1px solid #e0e0e0; line-height: 1.3;" width="40%">${record['acc_levy']:,.2f}</td>
                                             </tr>
                                         </table>
@@ -704,7 +694,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                     <td style="padding: 0;">
                                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
                                             <tr>
-                                                <td style="padding: 12px 16px; color: #ffffff; font-weight: bold; background-color: #dc3545; font-size: 14px; line-height: 1.3;">Total Tax &amp; Levies</td>
+                                                <td style="padding: 12px 16px; color: #ffffff; font-weight: bold; background-color: #dc3545; font-size: 14px; line-height: 1.3;">Total YTD Income Tax and ACC Levies</td>
                                                 <td style="padding: 12px 16px; color: #ffffff; text-align: right; font-size: 15px; font-weight: bold; background-color: #dc3545; line-height: 1.3;" width="40%">${record['total_deductions']:,.2f}</td>
                                             </tr>
                                         </table>
@@ -717,22 +707,6 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                             
                             {tax_due_callout}
                             
-                            <!-- Spending Money Card -->
-                            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
-                                <tr>
-                                    <td style="padding: 16px 0 8px 0;">
-                                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background-color: #e8f5e9; border: 2px solid #66bb6a; border-radius: 8px;">
-                                            <tr>
-                                                <td style="padding: 18px 16px; text-align: center;">
-                                                    <p style="color: #2e7d32; font-size: 12px; margin: 0 0 6px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.3;">Your Spending Money</p>
-                                                    <p style="color: #1b5e20; font-size: 28px; font-weight: bold; margin: 0; line-height: 1.2;">NZ${record['after_tax_income']:,.2f}</p>
-                                                    <p style="color: #388e3c; font-size: 12px; margin: 8px 0 0 0; line-height: 1.4;">What's truly yours after all taxes. Effective rate: {record['effective_rate']:.1f}%</p>
-                                                </td>
-                                            </tr>
-                                        </table>
-                                    </td>
-                                </tr>
-                            </table>
                             
                             <!-- Weekly Spending Card -->
                             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
@@ -813,13 +787,9 @@ Hi {record['client_name']},
 Here's a breakdown of your estimated tax position based on your annual profit.
 
 {profit_period}: NZ${record['profit']:,.2f}
-Income Tax: NZ${record['income_tax']:,.2f}
-ACC Earners' Levy: NZ${record['acc_levy']:,.2f}
-Total Tax & Levies: NZ${record['total_deductions']:,.2f}{tax_paid_text}
-
-YOUR SPENDING MONEY: NZ${record['after_tax_income']:,.2f}
-This is what's truly yours after all taxes and levies.
-Effective tax rate: {record['effective_rate']:.1f}%
+YTD Income Tax Estimate: NZ${record['income_tax']:,.2f}
+YTD ACC Earners Levy: NZ${record['acc_levy']:,.2f}
+Total YTD Income Tax and ACC Levies: NZ${record['total_deductions']:,.2f}{tax_paid_text}
 
 WEEKLY SPENDING AVAILABLE
 {weekly_period_label}
