@@ -459,7 +459,7 @@ def calculate_full_tax(profit: float) -> TaxCalculationResult:
 
 def generate_email_content(record: dict) -> EmailPreviewResponse:
     """Generate email content for tax calculation."""
-    subject = f"Your Tax Summary for {record['tax_year']} - Here's What You Need to Know"
+    subject = f"Your Income Tax Summary for {record['tax_year']}"
     
     # Generate dynamic profit period label using actual start and end dates
     import calendar
@@ -708,8 +708,9 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                     <!-- Header -->
                     <tr>
                         <td style="background-color: #1a5f2a; padding: 24px 20px;">
-                            <h1 style="color: #ffffff; margin: 0; font-size: 20px; line-height: 1.3;">Your Tax Summary</h1>
+                            <h1 style="color: #ffffff; margin: 0; font-size: 20px; line-height: 1.3;">Your Income Tax Summary</h1>
                             <p style="color: #d4e8d9; margin: 6px 0 0 0; font-size: 13px; line-height: 1.3;">New Zealand Tax Year {record['tax_year']}</p>
+                            <p style="color: #ffffffcc; margin: 8px 0 0 0; font-size: 11px; line-height: 1.4; font-style: italic;">Note: This summary does not include GST calculations. GST is calculated depending on your filing frequency and will be sent separately via email.</p>
                         </td>
                     </tr>
                     
@@ -916,7 +917,7 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
         else:
             tax_paid_text += f"\nTax Refund Expected: NZ${abs(residual_tax):,.2f}"
     
-    body_text = f"""Your Tax Summary - New Zealand Tax Year {record['tax_year']}
+    body_text = f"""Your Income Tax Summary - New Zealand Tax Year {record['tax_year']}
 
 Hi {record['client_name']},
 
