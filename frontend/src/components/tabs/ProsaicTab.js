@@ -137,6 +137,8 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
       client_name: e.client_name || e.name,
       client_email: e.client_email || '',
       profit: e.net_profit,
+      provisional_tax: e.provisional_tax || 0,
+      withholding_tax: e.withholding_tax || 0,
       period_start_date: ytdStartDate,
       as_of_date: ytdEndDate,
     }));
@@ -340,6 +342,35 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
                         value={entity.net_profit || ''}
                         onChange={(e) => updateEntityField(entity.id, 'net_profit', parseFloat(e.target.value) || 0)}
                       />
+                    </div>
+                  </div>
+                  <div style={{ background: '#e3f2fd', borderRadius: '6px', padding: '8px 10px', marginTop: '6px' }}>
+                    <p style={{ fontSize: '11px', fontWeight: '600', color: '#1565c0', margin: '0 0 6px 0', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Taxes Already Paid</p>
+                    <div className="prosaic-detail-row" style={{ marginBottom: '4px' }}>
+                      <label style={{ fontSize: '12px', minWidth: '110px' }}>Provisional Tax:</label>
+                      <div className="input-with-prefix small">
+                        <span className="prefix">$</span>
+                        <input
+                          type="number"
+                          placeholder="0.00"
+                          value={entity.provisional_tax || ''}
+                          onChange={(e) => updateEntityField(entity.id, 'provisional_tax', parseFloat(e.target.value) || 0)}
+                          style={{ fontSize: '12px' }}
+                        />
+                      </div>
+                    </div>
+                    <div className="prosaic-detail-row">
+                      <label style={{ fontSize: '12px', minWidth: '110px' }}>Withholding Tax:</label>
+                      <div className="input-with-prefix small">
+                        <span className="prefix">$</span>
+                        <input
+                          type="number"
+                          placeholder="0.00"
+                          value={entity.withholding_tax || ''}
+                          onChange={(e) => updateEntityField(entity.id, 'withholding_tax', parseFloat(e.target.value) || 0)}
+                          style={{ fontSize: '12px' }}
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
