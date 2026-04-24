@@ -21,6 +21,7 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
     const today = new Date();
     return today.toISOString().split('T')[0];
   });
+  const [gstFrequency, setGstFrequency] = useState('2-monthly');
   const handleManualCalculate = async () => {
     if (!clientName.trim() || !clientEmail.trim() || !profit.trim() || isNaN(Number(profit)) || Number(profit) <= 0) {
       alert('Please fill in client name, email, and profit');
@@ -37,6 +38,7 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
           provisional_tax: Number(provisionalTax) || 0,
           withholding_tax: Number(withholdingTax) || 0,
           as_of_date: asOfDate,
+          gst_frequency: gstFrequency,
         }]
       });
 
@@ -93,6 +95,18 @@ function ManualTab({ loading, setLoading, onCalculationComplete, selectedCalcula
             min="2026-04-01"
             max="2027-03-31"
           />
+        </div>
+
+        <div className="form-group">
+          <label>GST Filing Frequency</label>
+          <select
+            value={gstFrequency}
+            onChange={(e) => setGstFrequency(e.target.value)}
+            style={{ padding: '14px 16px', borderRadius: '10px', border: '1px solid #e0e0e0', fontSize: '16px', background: '#f8f9fa', width: '100%' }}
+          >
+            <option value="2-monthly">2-Monthly GST Filer (6 instalments)</option>
+            <option value="6-monthly">6-Monthly GST Filer (2 instalments)</option>
+          </select>
         </div>
 
         <div className="form-group">

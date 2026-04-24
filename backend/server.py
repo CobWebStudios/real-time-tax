@@ -377,6 +377,7 @@ class TaxCalculationRecord(BaseModel):
     total_tax_paid: float = 0.0
     residual_tax: float = 0.0
     as_of_date: Optional[str] = None
+    gst_frequency: Optional[str] = None  # "2-monthly", "6-monthly", or "standard"
     created_at: datetime = Field(default_factory=datetime.utcnow)
     email_sent: bool = False
     batch_id: Optional[str] = None
@@ -491,6 +492,68 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
     total_tax_paid = record.get('total_tax_paid', 0) or 0
     residual_tax = record.get('residual_tax', 0) or 0
     has_tax_paid = total_tax_paid > 0
+    
+    # Build provisional tax payment schedule based on GST frequency
+    gst_frequency = record.get('gst_frequency', '2-monthly') or '2-monthly'
+    total_prov_tax = record.get('total_deductions', 0)
+    
+    if gst_frequency == '6-monthly':
+        prov_dates = [
+            ("28 October 2026", 1),
+            ("7 May 2027", 2),
+        ]
+        num_instalments = 2
+        freq_label = "6-Monthly GST Filer"
+    else:  # Default to 2-monthly
+        prov_dates = [
+            ("28 July 2026", 1),
+            ("28 September 2026", 2),
+            ("28 November 2026", 3),
+            ("28 January 2027", 4),
+            ("28 March 2027", 5),
+            ("28 May 2027", 6),
+        ]
+        num_instalments = 6
+        freq_label = "2-Monthly GST Filer"
+    
+    instalment_amount = round(total_prov_tax / num_instalments, 2) if num_instalments > 0 else 0
+    
+    # Build provisional tax schedule HTML
+    prov_schedule_rows = ""
+    for date_str, num in prov_dates:
+        prov_schedule_rows += f"""
+                                    <tr>
+                                        <td style="padding: 6px 12px; font-size: 13px; color: #555555; border-bottom: 1px solid #eee;">{date_str}</td>
+                                        <td style="padding: 6px 12px; font-size: 13px; color: #555555; text-align: center; border-bottom: 1px solid #eee;">P{num}</td>
+                                        <td style="padding: 6px 12px; font-size: 13px; font-weight: 600; color: #b8860b; text-align: right; border-bottom: 1px solid #eee;">NZ${instalment_amount:,.2f}</td>
+                                    </tr>"""
+    
+    prov_schedule_html = f"""
+                            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+                                <tr>
+                                    <td style="padding: 16px 0 8px 0;">
+                                        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background-color: #fdf8e8; border: 2px solid #f0d77b; border-radius: 8px;">
+                                            <tr>
+                                                <td style="padding: 14px 16px 10px 16px;">
+                                                    <p style="color: #b8860b; font-size: 12px; margin: 0 0 4px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">Provisional Tax Payment Schedule</p>
+                                                    <p style="color: #8b6914; font-size: 11px; margin: 0 0 10px 0;">{freq_label} &bull; {num_instalments} instalments of NZ${instalment_amount:,.2f}</p>
+                                                    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+                                                        <tr>
+                                                            <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; border-bottom: 2px solid #e8d48a;">Due Date</td>
+                                                            <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; text-align: center; border-bottom: 2px solid #e8d48a;">Period</td>
+                                                            <td style="padding: 6px 12px; font-size: 11px; font-weight: 700; color: #999; text-transform: uppercase; text-align: right; border-bottom: 2px solid #e8d48a;">Amount</td>
+                                                        </tr>{prov_schedule_rows}
+                                                        <tr>
+                                                            <td colspan="2" style="padding: 8px 12px; font-size: 13px; font-weight: 700; color: #333;">Total Provisional Tax</td>
+                                                            <td style="padding: 8px 12px; font-size: 14px; font-weight: 700; color: #b8860b; text-align: right;">NZ${total_prov_tax:,.2f}</td>
+                                                        </tr>
+                                                    </table>
+                                                </td>
+                                            </tr>
+                                        </table>
+                                    </td>
+                                </tr>
+                            </table>"""
     
     # Build tax paid rows for HTML email (single-column stacked layout for mobile)
     tax_paid_html = ""
@@ -688,6 +751,8 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                     </td>
                                 </tr>
                             </table>
+                            
+                            {prov_schedule_html}
                             
                             <!-- Reminder -->
                             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
@@ -984,6 +1049,7 @@ async def bulk_calculate(data: BulkCalculationRequest):
             provisional_tax = float(client.get("provisional_tax", 0))
             withholding_tax = float(client.get("withholding_tax", 0))
             as_of_date = client.get("as_of_date", None)
+            gst_frequency = client.get("gst_frequency", "2-monthly")
             
             if not name or not email or profit <= 0:
                 continue
@@ -1008,6 +1074,7 @@ async def bulk_calculate(data: BulkCalculationRequest):
                 total_tax_paid=total_tax_paid,
                 residual_tax=residual_tax,
                 as_of_date=as_of_date,
+                gst_frequency=gst_frequency,
                 batch_id=batch_id
             )
             
