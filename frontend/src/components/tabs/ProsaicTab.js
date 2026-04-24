@@ -9,29 +9,68 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
   const [entities, setEntities] = useState([]);
   const [selectedEntities, setSelectedEntities] = useState(new Set());
   const [fetched, setFetched] = useState(false);
-  const [periodType, setPeriodType] = useState('last-month');
-  const [customStartDate, setCustomStartDate] = useState('2026-04-01');
-  const [customEndDate, setCustomEndDate] = useState(() => {
+  const [fetchProgress, setFetchProgress] = useState('');
+
+  // YTD Period (for tax calculation) - always custom dates
+  const [ytdStartDate, setYtdStartDate] = useState('2026-04-01');
+  const [ytdEndDate, setYtdEndDate] = useState(() => {
     const today = new Date();
     return today.toISOString().split('T')[0];
   });
-  const [fetchProgress, setFetchProgress] = useState('');
+
+  // Report Period (for reference in email)
+  const [reportPeriodType, setReportPeriodType] = useState('custom');
+  const [reportStartDate, setReportStartDate] = useState(() => {
+    const now = new Date();
+    const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    return first.toISOString().split('T')[0];
+  });
+  const [reportEndDate, setReportEndDate] = useState(() => {
+    const now = new Date();
+    const last = new Date(now.getFullYear(), now.getMonth(), 0);
+    return last.toISOString().split('T')[0];
+  });
+
+  // When report period type changes, auto-compute report dates
+  const handleReportPeriodChange = (type) => {
+    setReportPeriodType(type);
+    const now = new Date();
+    let start, end;
+    if (type === 'last-month') {
+      start = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      end = new Date(now.getFullYear(), now.getMonth(), 0);
+    } else if (type === 'this-month') {
+      start = new Date(now.getFullYear(), now.getMonth(), 1);
+      end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    } else if (type === 'last-quarter') {
+      const qm = Math.floor(now.getMonth() / 3) * 3;
+      start = new Date(now.getFullYear(), qm - 3, 1);
+      end = new Date(now.getFullYear(), qm, 0);
+    } else if (type === 'this-quarter') {
+      const qm = Math.floor(now.getMonth() / 3) * 3;
+      start = new Date(now.getFullYear(), qm, 1);
+      end = new Date(now.getFullYear(), qm + 3, 0);
+    } else {
+      return; // custom - user enters manually
+    }
+    setReportStartDate(start.toISOString().split('T')[0]);
+    setReportEndDate(end.toISOString().split('T')[0]);
+  };
 
   const handleFetchEntities = async () => {
-    if (periodType === 'custom' && (!customStartDate || !customEndDate)) {
-      alert('Please select both start and end dates for the custom period.');
+    if (!ytdStartDate || !ytdEndDate) {
+      alert('Please set the YTD period start and end dates.');
       return;
     }
 
     setLoading(true);
     setFetchProgress('Connecting to Prosaic...');
     try {
-      // Start a timer to show animated progress
       let step = 0;
       const steps = [
         'Connecting to Prosaic...',
         'Loading entities...',
-        'Fetching profit & loss reports...',
+        'Fetching YTD profit & loss...',
         'Crunching the numbers...',
         'Almost there...',
       ];
@@ -40,11 +79,12 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
         setFetchProgress(steps[step]);
       }, 3000);
 
-      const params = { period_type: periodType };
-      if (periodType === 'custom') {
-        params.start_date = customStartDate;
-        params.end_date = customEndDate;
-      }
+      // Always fetch using the YTD period (custom dates)
+      const params = {
+        period_type: 'custom',
+        start_date: ytdStartDate,
+        end_date: ytdEndDate,
+      };
 
       const response = await axios.get(`${API_URL}/prosaic/entities-with-profit`, { params });
 
@@ -91,53 +131,14 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
       return;
     }
 
-    // Compute period start/end dates based on selected period type
-    let periodStart = null;
-    let periodEnd = null;
-    const now = new Date();
-    
-    if (periodType === 'custom') {
-      periodStart = customStartDate;
-      periodEnd = customEndDate;
-    } else if (periodType === 'last-month') {
-      const first = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      const last = new Date(now.getFullYear(), now.getMonth(), 0);
-      periodStart = first.toISOString().split('T')[0];
-      periodEnd = last.toISOString().split('T')[0];
-    } else if (periodType === 'this-month') {
-      const first = new Date(now.getFullYear(), now.getMonth(), 1);
-      const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-      periodStart = first.toISOString().split('T')[0];
-      periodEnd = last.toISOString().split('T')[0];
-    } else if (periodType === 'last-quarter') {
-      const qm = Math.floor((now.getMonth()) / 3) * 3;
-      const first = new Date(now.getFullYear(), qm - 3, 1);
-      const last = new Date(now.getFullYear(), qm, 0);
-      periodStart = first.toISOString().split('T')[0];
-      periodEnd = last.toISOString().split('T')[0];
-    } else if (periodType === 'this-quarter') {
-      const qm = Math.floor((now.getMonth()) / 3) * 3;
-      const first = new Date(now.getFullYear(), qm, 1);
-      const last = new Date(now.getFullYear(), qm + 3, 0);
-      periodStart = first.toISOString().split('T')[0];
-      periodEnd = last.toISOString().split('T')[0];
-    } else if (periodType === 'this-financial-year') {
-      periodStart = '2026-04-01';
-      periodEnd = '2027-03-31';
-    } else if (periodType === 'last-financial-year') {
-      periodStart = '2025-04-01';
-      periodEnd = '2026-03-31';
-    } else if (periodType === 'year-to-date') {
-      periodStart = now.getMonth() >= 3 ? `${now.getFullYear()}-04-01` : `${now.getFullYear()-1}-04-01`;
-      periodEnd = now.toISOString().split('T')[0];
-    }
-
+    // YTD dates are used for the email report period and tax calculation
+    // Report dates are stored for reference
     const clients = withProfit.map(e => ({
       client_name: e.client_name || e.name,
       client_email: e.client_email || '',
       profit: e.net_profit,
-      period_start_date: periodStart,
-      as_of_date: periodEnd,
+      period_start_date: ytdStartDate,
+      as_of_date: ytdEndDate,
     }));
 
     const missingEmail = clients.filter(c => !c.client_email);
@@ -179,49 +180,73 @@ function ProsaicTab({ loading, setLoading, onImportComplete }) {
         </div>
 
         <div className="prosaic-controls">
-          <div className="form-group" style={{ marginBottom: '12px' }}>
-            <label>Financial Period</label>
-            <select
-              value={periodType}
-              onChange={(e) => setPeriodType(e.target.value)}
-              style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', width: '100%' }}
-            >
-              <option value="last-month">Last Month</option>
-              <option value="this-month">This Month</option>
-              <option value="last-quarter">Last Quarter</option>
-              <option value="this-quarter">This Quarter</option>
-              <option value="year-to-date">Year to Date (from 1 April)</option>
-              <option value="this-financial-year">This Financial Year (2026/2027)</option>
-              <option value="last-financial-year">Last Financial Year (2025/2026)</option>
-              <option value="custom">Custom Period...</option>
-            </select>
-          </div>
-
-          {periodType === 'custom' && (
-            <div style={{ display: 'flex', gap: '10px', marginBottom: '12px' }}>
+          {/* YTD Period - for tax calculation */}
+          <div style={{ background: '#fdf8e8', border: '1px solid #f0d77b', borderRadius: '10px', padding: '14px', marginBottom: '14px' }}>
+            <label style={{ fontSize: '13px', fontWeight: '700', color: '#b8860b', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px', display: 'block' }}>YTD Period (for tax calculation)</label>
+            <p style={{ fontSize: '12px', color: '#8b6914', margin: '0 0 10px 0' }}>This is the cumulative profit period used for accurate tax bracket calculations and shown in the email report.</p>
+            <div style={{ display: 'flex', gap: '10px' }}>
               <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                <label>Start Date</label>
+                <label style={{ fontSize: '12px' }}>Start Date</label>
                 <input
                   type="date"
-                  value={customStartDate}
-                  onChange={(e) => setCustomStartDate(e.target.value)}
+                  value={ytdStartDate}
+                  onChange={(e) => setYtdStartDate(e.target.value)}
                   style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', width: '100%', boxSizing: 'border-box' }}
                 />
               </div>
               <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
-                <label>End Date</label>
+                <label style={{ fontSize: '12px' }}>End Date</label>
                 <input
                   type="date"
-                  value={customEndDate}
-                  onChange={(e) => setCustomEndDate(e.target.value)}
+                  value={ytdEndDate}
+                  onChange={(e) => setYtdEndDate(e.target.value)}
                   style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', width: '100%', boxSizing: 'border-box' }}
                 />
               </div>
             </div>
-          )}
+          </div>
+
+          {/* Report Period - for reference */}
+          <div style={{ background: '#f0f4f8', border: '1px solid #c8d6e5', borderRadius: '10px', padding: '14px', marginBottom: '14px' }}>
+            <label style={{ fontSize: '13px', fontWeight: '700', color: '#555', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '8px', display: 'block' }}>Report Period (optional reference)</label>
+            <p style={{ fontSize: '12px', color: '#777', margin: '0 0 10px 0' }}>Specific month or quarter being reported — for your internal reference only.</p>
+            <div className="form-group" style={{ marginBottom: '10px' }}>
+              <select
+                value={reportPeriodType}
+                onChange={(e) => handleReportPeriodChange(e.target.value)}
+                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '14px', width: '100%' }}
+              >
+                <option value="last-month">Last Month</option>
+                <option value="this-month">This Month</option>
+                <option value="last-quarter">Last Quarter</option>
+                <option value="this-quarter">This Quarter</option>
+                <option value="custom">Custom...</option>
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: '10px' }}>
+              <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                <label style={{ fontSize: '12px' }}>From</label>
+                <input
+                  type="date"
+                  value={reportStartDate}
+                  onChange={(e) => setReportStartDate(e.target.value)}
+                  style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '13px', width: '100%', boxSizing: 'border-box', background: '#fff' }}
+                />
+              </div>
+              <div className="form-group" style={{ flex: 1, marginBottom: 0 }}>
+                <label style={{ fontSize: '12px' }}>To</label>
+                <input
+                  type="date"
+                  value={reportEndDate}
+                  onChange={(e) => setReportEndDate(e.target.value)}
+                  style={{ padding: '8px 10px', borderRadius: '8px', border: '1px solid #ddd', fontSize: '13px', width: '100%', boxSizing: 'border-box', background: '#fff' }}
+                />
+              </div>
+            </div>
+          </div>
 
           <button className="btn btn-prosaic" onClick={handleFetchEntities} disabled={loading}>
-            {loading ? 'Fetching...' : <><FiDownload /> Fetch Entities & Profit</>}
+            {loading ? 'Fetching...' : <><FiDownload /> Fetch Entities &amp; YTD Profit</>}
           </button>
 
           {loading && fetchProgress && (
