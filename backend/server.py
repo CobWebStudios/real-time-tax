@@ -888,9 +888,9 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                     <!-- Footer -->
                     <tr>
                         <td style="background-color: #c9a84c; padding: 16px; text-align: center;">
-                            <p style="color: #ffffff; margin: 0; font-size: 11px; line-height: 1.4;">NZ Taxation | info@nztaxation.nz</p>
-                            <p style="color: #ffffffcc; margin: 10px 0 0 0; font-size: 10px; line-height: 1.5; text-align: left;">
-                                <strong style="color: #ffffff;">Important disclaimer:</strong><br>
+                            <p style="color: #333333; margin: 0; font-size: 11px; line-height: 1.4;">NZ Taxation | info@nztaxation.nz</p>
+                            <p style="color: #333333; margin: 10px 0 0 0; font-size: 10px; line-height: 1.5; text-align: left;">
+                                <strong style="color: #000000;">Important disclaimer:</strong><br>
                                 This tax position is an estimate only and is based on the information available at the time of preparation. It is not a final tax calculation and may change as figures are updated, transactions are adjusted, or additional information becomes available. The purpose of this update is to give you a practical indication of how much you are effectively earning after tax, rather than a precise or final amount payable.
                             </p>
                         </td>
