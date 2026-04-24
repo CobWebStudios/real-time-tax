@@ -718,7 +718,8 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                         <td style="padding: 20px 16px;">
                             <!-- Greeting -->
                             <p style="font-size: 15px; color: #333333; margin: 0 0 10px 0; line-height: 1.4;">Hi <strong>{record['client_name']}</strong>,</p>
-                            <p style="color: #555555; font-size: 13px; line-height: 1.5; margin: 0 0 18px 0;">Here's your estimated tax position. Please review carefully to understand your obligations and what's available to spend.</p>
+                            <p style="color: #555555; font-size: 13px; line-height: 1.5; margin: 0 0 10px 0;">As part of our ongoing service, we provide you with regular updates on your estimated tax position. These updates are intended to help you better understand your overall position and to support more informed budgeting decisions around your personal spending.</p>
+                            <p style="color: #555555; font-size: 13px; line-height: 1.5; margin: 0 0 18px 0;">Here's your estimated tax position. Please review it carefully to understand your expected tax obligations and what may be available for you to spend.</p>
                             
                             <!-- Tax Breakdown - stacked single-column rows -->
                             <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
@@ -919,7 +920,9 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
 
 Hi {record['client_name']},
 
-Here's a breakdown of your estimated tax position based on your annual profit.
+As part of our ongoing service, we provide you with regular updates on your estimated tax position. These updates are intended to help you better understand your overall position and to support more informed budgeting decisions around your personal spending.
+
+Here's your estimated tax position. Please review it carefully to understand your expected tax obligations and what may be available for you to spend.
 
 {profit_period}: NZ${record['profit']:,.2f}
 YTD Income Tax Estimate: NZ${record['income_tax']:,.2f}
