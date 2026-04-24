@@ -809,11 +809,26 @@ def generate_email_content(record: dict) -> EmailPreviewResponse:
                                     <td style="padding: 8px 0;">
                                         <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse; background-color: #e3f2fd; border: 2px solid #42a5f5; border-radius: 8px;">
                                             <tr>
-                                                <td style="padding: 18px 16px; text-align: center;">
-                                                    <p style="color: #1565c0; font-size: 11px; margin: 0 0 4px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.3;">Weekly Spending Available</p>
-                                                    <p style="color: #666666; font-size: 11px; margin: 0 0 8px 0; line-height: 1.3;">{weekly_period_label}</p>
-                                                    <p style="color: #0d47a1; font-size: 26px; font-weight: bold; margin: 0; line-height: 1.2;">NZ${weekly_spending:,.2f}/wk</p>
-                                                    <p style="color: #1565c0; font-size: 11px; margin: 8px 0 0 0; line-height: 1.4;">The most you should spend each week to stay on track.</p>
+                                                <td style="padding: 16px 16px 12px 16px;">
+                                                    <p style="color: #1565c0; font-size: 11px; margin: 0 0 10px 0; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; line-height: 1.3;">Weekly Spending Available</p>
+                                                    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+                                                        <tr>
+                                                            <td style="padding: 4px 0; font-size: 12px; color: #555;">After Tax Income</td>
+                                                            <td style="padding: 4px 0; font-size: 12px; color: #333; font-weight: 600; text-align: right;">NZ${after_tax:,.2f}</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="padding: 4px 0; font-size: 12px; color: #555;">Period</td>
+                                                            <td style="padding: 4px 0; font-size: 12px; color: #333; font-weight: 600; text-align: right;">{weekly_period_label}</td>
+                                                        </tr>
+                                                        <tr>
+                                                            <td style="padding: 4px 0; font-size: 12px; color: #555;">Calculation</td>
+                                                            <td style="padding: 4px 0; font-size: 12px; color: #333; font-weight: 600; text-align: right;">${after_tax:,.2f} &divide; {period_weeks_display} weeks</td>
+                                                        </tr>
+                                                    </table>
+                                                    <div style="border-top: 2px solid #42a5f5; margin-top: 10px; padding-top: 10px; text-align: center;">
+                                                        <p style="color: #0d47a1; font-size: 26px; font-weight: bold; margin: 0; line-height: 1.2;">NZ${weekly_spending:,.2f}/wk</p>
+                                                        <p style="color: #1565c0; font-size: 11px; margin: 6px 0 0 0; line-height: 1.4;">The most you should spend each week to stay on track.</p>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         </table>
