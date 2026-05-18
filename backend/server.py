@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Query
+from fastapi import FastAPI, APIRouter, HTTPException, Query, UploadFile, File
 from fastapi.responses import StreamingResponse, RedirectResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -1736,6 +1736,277 @@ async def import_xero_clients(client_ids: List[str] = None):
         "calculations": results,
         "is_demo": True
     }
+
+
+# ==================== JOBS MANAGEMENT ====================
+
+def compute_next_gst_due(gst_frequency: str) -> Optional[str]:
+    """Compute next GST due date based on filing frequency and NZ IRD rules."""
+    from datetime import date
+    today = date.today()
+    
+    if not gst_frequency or gst_frequency in ('None', '', 'No Taxable Activity in NZ'):
+        return None
+    
+    freq_lower = gst_frequency.lower()
+    
+    # NZ GST due dates: 28th of month after period end
+    if 'monthly' == freq_lower or freq_lower == 'monthly':
+        # Monthly: due 28th of following month
+        # Current period = last month, due = 28th this month
+        due_day = 28
+        if today.day <= due_day:
+            return date(today.year, today.month, due_day).isoformat()
+        else:
+            m = today.month + 1
+            y = today.year
+            if m > 12: m, y = 1, y + 1
+            return date(y, m, due_day).isoformat()
+    
+    elif 'two monthly' in freq_lower:
+        # Two Monthly Odd: periods end Jan/Mar/May/Jul/Sep/Nov, due 28th of following month
+        odd_months_due = [2, 4, 6, 8, 10, 12]  # Feb/Apr/Jun/Aug/Oct/Dec
+        for m in odd_months_due:
+            d = date(today.year, m, 28)
+            if d >= today:
+                return d.isoformat()
+        return date(today.year + 1, 2, 28).isoformat()
+    
+    elif 'six monthly' in freq_lower:
+        # Six Monthly Mar/Sep: due 28 Apr and 28 Oct
+        apr = date(today.year, 4, 28)
+        oct = date(today.year, 10, 28)
+        if apr >= today: return apr.isoformat()
+        if oct >= today: return oct.isoformat()
+        return date(today.year + 1, 4, 28).isoformat()
+    
+    return None
+
+# Seed default staff on startup
+@app.on_event("startup")
+async def seed_staff():
+    existing = await db.staff.count_documents({})
+    if existing == 0:
+        await db.staff.insert_many([
+            {"id": str(uuid.uuid4()), "name": "Jaime Mariano", "active": True, "created_at": datetime.utcnow()},
+            {"id": str(uuid.uuid4()), "name": "Michael Amador", "active": True, "created_at": datetime.utcnow()},
+        ])
+        logging.info("Seeded default staff members")
+
+# --- Staff Endpoints ---
+
+@api_router.get("/staff")
+async def list_staff():
+    staff = await db.staff.find({"active": True}).to_list(100)
+    for s in staff:
+        s.pop("_id", None)
+    return {"staff": staff}
+
+@api_router.post("/staff")
+async def add_staff(data: dict):
+    name = data.get("name", "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Staff name is required")
+    staff_doc = {"id": str(uuid.uuid4()), "name": name, "active": True, "created_at": datetime.utcnow()}
+    await db.staff.insert_one(staff_doc)
+    staff_doc.pop("_id", None)
+    return {"success": True, "staff": staff_doc}
+
+@api_router.delete("/staff/{staff_id}")
+async def remove_staff(staff_id: str):
+    result = await db.staff.update_one({"id": staff_id}, {"$set": {"active": False}})
+    if result.modified_count == 0:
+        raise HTTPException(status_code=404, detail="Staff not found")
+    return {"success": True}
+
+# --- Jobs Endpoints ---
+
+@api_router.get("/jobs")
+async def list_jobs(status: Optional[str] = None, assigned_to: Optional[str] = None, search: Optional[str] = None, show_archived: bool = False):
+    query = {}
+    if not show_archived:
+        query["is_archived"] = {"$ne": True}
+    if status:
+        query["status"] = status
+    if assigned_to:
+        query["assigned_to"] = assigned_to
+    if search:
+        query["customer_name"] = {"$regex": search, "$options": "i"}
+    
+    jobs = await db.jobs.find(query).sort([("status_order", 1), ("updated_at", -1)]).to_list(1000)
+    for j in jobs:
+        j.pop("_id", None)
+    
+    # Counts
+    total = await db.jobs.count_documents({"is_archived": {"$ne": True}})
+    new_count = await db.jobs.count_documents({"status": "New", "is_archived": {"$ne": True}})
+    in_progress = await db.jobs.count_documents({"status": "In Progress", "is_archived": {"$ne": True}})
+    in_review = await db.jobs.count_documents({"status": "In Review", "is_archived": {"$ne": True}})
+    revision = await db.jobs.count_documents({"status": "Revision Needed", "is_archived": {"$ne": True}})
+    complete = await db.jobs.count_documents({"status": "Complete", "is_archived": {"$ne": True}})
+    
+    return {
+        "jobs": jobs,
+        "counts": {
+            "total": total,
+            "new": new_count,
+            "in_progress": in_progress,
+            "in_review": in_review,
+            "revision": revision,
+            "complete": complete
+        }
+    }
+
+@api_router.put("/jobs/{job_id}")
+async def update_job(job_id: str, data: dict):
+    update_fields = {}
+    status_order_map = {"New": 0, "Revision Needed": 1, "In Progress": 2, "In Review": 3, "Complete": 4}
+    
+    for field in ["status", "assigned_to", "notes", "job_type"]:
+        if field in data:
+            update_fields[field] = data[field]
+    
+    if "status" in update_fields:
+        update_fields["status_order"] = status_order_map.get(update_fields["status"], 5)
+    
+    update_fields["updated_at"] = datetime.utcnow()
+    
+    result = await db.jobs.update_one({"id": job_id}, {"$set": update_fields})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"success": True}
+
+@api_router.put("/jobs/{job_id}/archive")
+async def archive_job(job_id: str):
+    result = await db.jobs.update_one({"id": job_id}, {"$set": {"is_archived": True, "updated_at": datetime.utcnow()}})
+    if result.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Job not found")
+    return {"success": True}
+
+@api_router.post("/jobs")
+async def add_job(data: dict):
+    """Add a new client/job manually."""
+    name = data.get("customer_name", "").strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Customer name is required")
+    
+    gst_freq = data.get("gst_frequency", "")
+    job_doc = {
+        "id": str(uuid.uuid4()),
+        "customer_id": data.get("customer_id", ""),
+        "customer_name": name,
+        "customer_type": data.get("customer_type", "Individual"),
+        "status": data.get("status", "New"),
+        "status_order": 0,
+        "assigned_to": data.get("assigned_to", ""),
+        "gst_frequency": gst_freq,
+        "lodgement_date": data.get("lodgement_date", ""),
+        "overdue_inc": data.get("overdue_inc", "No"),
+        "overdue_gst": data.get("overdue_gst", "No"),
+        "next_gst_due": compute_next_gst_due(gst_freq),
+        "notes": data.get("notes", ""),
+        "job_type": data.get("job_type", "Income Tax Return"),
+        "is_archived": False,
+        "created_at": datetime.utcnow(),
+        "updated_at": datetime.utcnow(),
+    }
+    await db.jobs.insert_one(job_doc)
+    job_doc.pop("_id", None)
+    return {"success": True, "job": job_doc}
+
+@api_router.post("/jobs/upload")
+async def upload_client_list(file: UploadFile = File(...)):
+    """Upload Excel client list and create jobs."""
+    import openpyxl
+    
+    contents = await file.read()
+    wb = openpyxl.load_workbook(io.BytesIO(contents), read_only=True, data_only=True)
+    ws = wb.active
+    
+    rows = list(ws.iter_rows(values_only=True))
+    if not rows:
+        raise HTTPException(status_code=400, detail="Empty spreadsheet")
+    
+    headers = [str(h).strip().lower() if h else "" for h in rows[0]]
+    
+    # Map column indices
+    col_map = {}
+    for i, h in enumerate(headers):
+        if 'customer id' in h: col_map['customer_id'] = i
+        elif 'customer name' in h: col_map['customer_name'] = i
+        elif 'customer subtype' in h or 'subtype' in h: col_map['customer_type'] = i
+        elif 'status' == h: col_map['status_col'] = i
+        elif 'current year return lodgement date' in h: col_map['lodgement_date'] = i
+        elif 'overdue inc' in h: col_map['overdue_inc'] = i
+        elif 'overdue gst' in h: col_map['overdue_gst'] = i
+        elif 'gst filing frequency' in h: col_map['gst_frequency'] = i
+        elif 'return expected' in h: col_map['return_expected'] = i
+    
+    status_order_map = {"New": 0, "Revision Needed": 1, "In Progress": 2, "In Review": 3, "Complete": 4}
+    imported = 0
+    skipped = 0
+    
+    for row in rows[1:]:
+        customer_name = str(row[col_map.get('customer_name', 1)] or "").strip()
+        if not customer_name:
+            skipped += 1
+            continue
+        
+        customer_id = str(row[col_map.get('customer_id', 0)] or "").strip()
+        customer_type = str(row[col_map.get('customer_type', 2)] or "").strip()
+        client_status = str(row[col_map.get('status_col', 3)] or "").strip()
+        lodgement_raw = row[col_map.get('lodgement_date', 17)] if col_map.get('lodgement_date') is not None else None
+        overdue_inc = str(row[col_map.get('overdue_inc', 6)] or "No").strip()
+        overdue_gst = str(row[col_map.get('overdue_gst', 7)] or "No").strip()
+        gst_freq = str(row[col_map.get('gst_frequency', 24)] or "").strip()
+        
+        # Parse lodgement date
+        lodgement_date = ""
+        if lodgement_raw:
+            if isinstance(lodgement_raw, datetime):
+                lodgement_date = lodgement_raw.strftime("%Y-%m-%d")
+            else:
+                lodgement_date = str(lodgement_raw).strip()
+        
+        # Skip withdrawn/inactive
+        if client_status and ('withdrawn' in client_status.lower() or 'no longer' in client_status.lower()):
+            skipped += 1
+            continue
+        
+        # Check if already exists
+        existing = await db.jobs.find_one({"customer_id": customer_id, "customer_name": customer_name})
+        if existing:
+            skipped += 1
+            continue
+        
+        # Determine job status
+        job_status = "Complete" if lodgement_date else "New"
+        
+        job_doc = {
+            "id": str(uuid.uuid4()),
+            "customer_id": customer_id,
+            "customer_name": customer_name,
+            "customer_type": customer_type,
+            "status": job_status,
+            "status_order": status_order_map.get(job_status, 0),
+            "assigned_to": "",
+            "gst_frequency": gst_freq,
+            "lodgement_date": lodgement_date,
+            "overdue_inc": overdue_inc,
+            "overdue_gst": overdue_gst,
+            "next_gst_due": compute_next_gst_due(gst_freq),
+            "notes": "",
+            "job_type": "Income Tax Return",
+            "is_archived": False,
+            "created_at": datetime.utcnow(),
+            "updated_at": datetime.utcnow(),
+        }
+        await db.jobs.insert_one(job_doc)
+        imported += 1
+    
+    wb.close()
+    return {"success": True, "imported": imported, "skipped": skipped, "total_rows": len(rows) - 1}
+
 
 # ==================== PROSAIC INTEGRATION ====================
 

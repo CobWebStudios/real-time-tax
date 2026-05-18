@@ -11,6 +11,7 @@ import ExcelTab from './components/tabs/ExcelTab';
 import ManualTab from './components/tabs/ManualTab';
 import HistoryTab from './components/tabs/HistoryTab';
 import ProsaicTab from './components/tabs/ProsaicTab';
+import JobsTab from './components/tabs/JobsTab';
 import XeroClientsModal from './components/modals/XeroClientsModal';
 import UploadPreviewModal from './components/modals/UploadPreviewModal';
 import EmailPreviewModal from './components/modals/EmailPreviewModal';
@@ -448,6 +449,10 @@ function App() {
             setLoading={setLoading}
             onImportComplete={() => { fetchCalculations(); setActiveTab('history'); }}
           />
+        )}
+
+        {activeTab === 'jobs' && (
+          <JobsTab />
         )}
       </main>
 
