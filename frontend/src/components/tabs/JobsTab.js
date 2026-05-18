@@ -374,12 +374,16 @@ function JobsTab() {
                     style={{ padding: '6px 10px', borderRadius: '6px', fontSize: '12px', border: '1px solid #ddd', background: job.tax_year ? '#fdf8e8' : '#fff', cursor: 'pointer', minWidth: '100px', color: '#333' }}
                   >
                     <option value="">Year</option>
-                    <option value="2023/2024">2023/2024</option>
-                    <option value="2024/2025">2024/2025</option>
-                    <option value="2025/2026">2025/2026</option>
-                    <option value="2026/2027">2026/2027</option>
-                    <option value="2024-2026 (Multi)">2024-2026 (Multi)</option>
-                    <option value="2025-2027 (Multi)">2025-2027 (Multi)</option>
+                    <option value="FY2022">FY2022</option>
+                    <option value="FY2023">FY2023</option>
+                    <option value="FY2024">FY2024</option>
+                    <option value="FY2025">FY2025</option>
+                    <option value="FY2026">FY2026</option>
+                    <option value="FY2027">FY2027</option>
+                    <option value="FY2022-2024">FY2022-2024</option>
+                    <option value="FY2023-2025">FY2023-2025</option>
+                    <option value="FY2024-2026">FY2024-2026</option>
+                    <option value="FY2025-2027">FY2025-2027</option>
                   </select>
                   <select
                     value={job.gst_period || ''}
