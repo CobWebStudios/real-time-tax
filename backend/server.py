@@ -1942,7 +1942,7 @@ async def update_job(job_id: str, data: dict):
     update_fields = {}
     status_order_map = {"New": 0, "Revision Needed": 1, "In Progress": 2, "In Review": 3, "Complete": 4}
     
-    for field in ["status", "assigned_to", "notes", "job_type"]:
+    for field in ["status", "assigned_to", "notes", "job_type", "tax_year", "gst_period"]:
         if field in data:
             update_fields[field] = data[field]
     
