@@ -391,20 +391,35 @@ function JobsTab() {
                     style={{ padding: '6px 10px', borderRadius: '6px', fontSize: '12px', border: '1px solid #ddd', background: job.gst_period ? '#e8f4fd' : '#fff', cursor: 'pointer', minWidth: '110px', color: '#333' }}
                   >
                     <option value="">GST Period</option>
-                    <optgroup label="2-Monthly">
-                      <option value="Jan/Feb 2026">Jan/Feb 2026</option>
-                      <option value="Mar/Apr 2026">Mar/Apr 2026</option>
-                      <option value="May/Jun 2026">May/Jun 2026</option>
-                      <option value="Jul/Aug 2026">Jul/Aug 2026</option>
-                      <option value="Sep/Oct 2026">Sep/Oct 2026</option>
-                      <option value="Nov/Dec 2026">Nov/Dec 2026</option>
-                      <option value="Jan/Feb 2027">Jan/Feb 2027</option>
-                      <option value="Mar/Apr 2027">Mar/Apr 2027</option>
+                    <optgroup label="2-Monthly (Even - ends Feb/Apr/Jun/Aug/Oct/Dec)">
+                      <option value="Jan-Feb 2026">Jan–Feb 2026</option>
+                      <option value="Mar-Apr 2026">Mar–Apr 2026</option>
+                      <option value="May-Jun 2026">May–Jun 2026</option>
+                      <option value="Jul-Aug 2026">Jul–Aug 2026</option>
+                      <option value="Sep-Oct 2026">Sep–Oct 2026</option>
+                      <option value="Nov-Dec 2026">Nov–Dec 2026</option>
+                      <option value="Jan-Feb 2027">Jan–Feb 2027</option>
+                      <option value="Mar-Apr 2027">Mar–Apr 2027</option>
                     </optgroup>
-                    <optgroup label="6-Monthly">
-                      <option value="Oct 2025-Mar 2026">Oct 2025 – Mar 2026</option>
-                      <option value="Apr-Sep 2026">Apr – Sep 2026</option>
-                      <option value="Oct 2026-Mar 2027">Oct 2026 – Mar 2027</option>
+                    <optgroup label="2-Monthly (Odd - ends Jan/Mar/May/Jul/Sep/Nov)">
+                      <option value="Dec-Jan 2026">Dec 2025–Jan 2026</option>
+                      <option value="Feb-Mar 2026">Feb–Mar 2026</option>
+                      <option value="Apr-May 2026">Apr–May 2026</option>
+                      <option value="Jun-Jul 2026">Jun–Jul 2026</option>
+                      <option value="Aug-Sep 2026">Aug–Sep 2026</option>
+                      <option value="Oct-Nov 2026">Oct–Nov 2026</option>
+                      <option value="Dec-Jan 2027">Dec 2026–Jan 2027</option>
+                      <option value="Feb-Mar 2027">Feb–Mar 2027</option>
+                    </optgroup>
+                    <optgroup label="6-Monthly (ends Mar/Sep)">
+                      <option value="6M Oct25-Mar26">Oct 2025–Mar 2026</option>
+                      <option value="6M Apr-Sep 2026">Apr–Sep 2026</option>
+                      <option value="6M Oct26-Mar27">Oct 2026–Mar 2027</option>
+                    </optgroup>
+                    <optgroup label="6-Monthly (ends Jan/Jul)">
+                      <option value="6M Aug25-Jan26">Aug 2025–Jan 2026</option>
+                      <option value="6M Feb-Jul 2026">Feb–Jul 2026</option>
+                      <option value="6M Aug26-Jan27">Aug 2026–Jan 2027</option>
                     </optgroup>
                     <optgroup label="Monthly">
                       <option value="Jan 2026">Jan 2026</option>
