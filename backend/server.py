@@ -32,7 +32,7 @@ load_dotenv(ROOT_DIR / '.env')
 # Xero OAuth2 Configuration
 XERO_CLIENT_ID = os.environ.get('XERO_CLIENT_ID')
 XERO_CLIENT_SECRET = os.environ.get('XERO_CLIENT_SECRET')
-XERO_REDIRECT_URI = os.environ.get('XERO_REDIRECT_URI', 'https://real-time-tax.preview.emergentagent.com/api/xero/callback')
+XERO_REDIRECT_URI = os.environ.get('XERO_REDIRECT_URI')
 XERO_AUTH_URL = "https://login.xero.com/identity/connect/authorize"
 XERO_TOKEN_URL = "https://identity.xero.com/connect/token"
 XERO_CONNECTIONS_URL = "https://api.xero.com/connections"
@@ -277,7 +277,6 @@ async def make_xero_request(method: str, url: str, **kwargs):
         response = await client.request(method, url, headers=headers, **kwargs)
         logging.info(f"Response status: {response.status_code}")
         return response
-load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
