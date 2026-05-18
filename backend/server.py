@@ -1788,10 +1788,14 @@ async def seed_staff():
     existing = await db.staff.count_documents({})
     if existing == 0:
         await db.staff.insert_many([
-            {"id": str(uuid.uuid4()), "name": "Jaime Mariano", "active": True, "created_at": datetime.utcnow()},
-            {"id": str(uuid.uuid4()), "name": "Michael Amador", "active": True, "created_at": datetime.utcnow()},
+            {"id": str(uuid.uuid4()), "name": "Jaime Mariano", "email": "jaime@nztaxation.nz", "active": True, "created_at": datetime.utcnow()},
+            {"id": str(uuid.uuid4()), "name": "Michael Amador", "email": "info@nztaxation.nz", "active": True, "created_at": datetime.utcnow()},
         ])
         logging.info("Seeded default staff members")
+    else:
+        # Ensure existing staff have email fields
+        await db.staff.update_one({"name": "Jaime Mariano", "email": {"$exists": False}}, {"$set": {"email": "jaime@nztaxation.nz"}})
+        await db.staff.update_one({"name": "Michael Amador", "email": {"$exists": False}}, {"$set": {"email": "info@nztaxation.nz"}})
 
 # --- Staff Endpoints ---
 
@@ -1807,7 +1811,8 @@ async def add_staff(data: dict):
     name = data.get("name", "").strip()
     if not name:
         raise HTTPException(status_code=400, detail="Staff name is required")
-    staff_doc = {"id": str(uuid.uuid4()), "name": name, "active": True, "created_at": datetime.utcnow()}
+    email = data.get("email", "").strip()
+    staff_doc = {"id": str(uuid.uuid4()), "name": name, "email": email, "active": True, "created_at": datetime.utcnow()}
     await db.staff.insert_one(staff_doc)
     staff_doc.pop("_id", None)
     return {"success": True, "staff": staff_doc}
@@ -1857,8 +1862,83 @@ async def list_jobs(status: Optional[str] = None, assigned_to: Optional[str] = N
         }
     }
 
+async def send_job_notification(staff_name: str, job: dict, change_type: str, old_value: str = "", new_value: str = ""):
+    """Send email notification to staff member about a job change."""
+    staff_doc = await db.staff.find_one({"name": staff_name, "active": True})
+    if not staff_doc or not staff_doc.get("email"):
+        logging.info(f"No email found for staff '{staff_name}', skipping notification")
+        return
+    
+    staff_email = staff_doc["email"]
+    customer_name = job.get("customer_name", "Unknown")
+    
+    if change_type == "assigned":
+        subject = f"New Job Assigned: {customer_name}"
+        heading = "You've been assigned a new job"
+        detail = f"<strong>{customer_name}</strong> has been assigned to you."
+        action = "Please review and begin work on this job."
+    elif change_type == "status_change":
+        subject = f"Job Update: {customer_name} — {new_value}"
+        heading = f"Job status changed to {new_value}"
+        detail = f"<strong>{customer_name}</strong> has been updated from <em>{old_value}</em> to <strong>{new_value}</strong>."
+        if new_value == "Revision Needed":
+            action = "This job has been returned for revision. Please review and address any outstanding items."
+        elif new_value == "In Review":
+            action = "This job is now under review."
+        elif new_value == "Complete":
+            action = "This job has been marked as complete. Well done!"
+        else:
+            action = "Please check the job board for details."
+    elif change_type == "reassigned":
+        subject = f"Job Reassigned to You: {customer_name}"
+        heading = "A job has been reassigned to you"
+        detail = f"<strong>{customer_name}</strong> has been reassigned to you (previously with {old_value or 'unassigned'})."
+        action = "Please review and pick up where it was left off."
+    else:
+        return
+    
+    body_html = f"""
+    <html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+    <body style="font-family: Arial, sans-serif; margin: 0; padding: 0; background: #f0f0f0;">
+        <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background: #f0f0f0;">
+        <tr><td align="center" style="padding: 16px 8px;">
+            <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width: 500px; background: white; border-radius: 10px; overflow: hidden;">
+                <tr><td style="background: #c9a84c; padding: 20px;">
+                    <h2 style="color: #333; margin: 0; font-size: 18px;">{heading}</h2>
+                </td></tr>
+                <tr><td style="padding: 20px;">
+                    <p style="font-size: 14px; color: #333; line-height: 1.5; margin: 0 0 12px;">{detail}</p>
+                    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background: #f8f8f8; border-radius: 8px; margin-bottom: 14px;">
+                        <tr><td style="padding: 12px 16px;">
+                            <p style="font-size: 12px; color: #888; margin: 0 0 4px;">Client</p>
+                            <p style="font-size: 14px; color: #333; font-weight: 700; margin: 0;">{customer_name}</p>
+                            {"<p style='font-size: 12px; color: #888; margin: 8px 0 4px;'>Type</p><p style='font-size: 13px; color: #333; margin: 0;'>" + job.get('customer_type', '') + "</p>" if job.get('customer_type') else ""}
+                            {"<p style='font-size: 12px; color: #888; margin: 8px 0 4px;'>IRD</p><p style='font-size: 13px; color: #333; margin: 0;'>" + job.get('customer_id', '') + "</p>" if job.get('customer_id') else ""}
+                        </td></tr>
+                    </table>
+                    <p style="font-size: 13px; color: #0078C8; font-weight: 600; margin: 0;">{action}</p>
+                </td></tr>
+                <tr><td style="background: #c9a84c; padding: 12px; text-align: center;">
+                    <p style="color: #333; margin: 0; font-size: 11px;">NZ Taxation Job Management</p>
+                </td></tr>
+            </table>
+        </td></tr></table>
+    </body></html>
+    """
+    
+    try:
+        await send_email_via_graph(staff_email, staff_name, subject, body_html)
+        logging.info(f"Notification sent to {staff_name} ({staff_email}): {subject}")
+    except Exception as e:
+        logging.error(f"Failed to send notification to {staff_name}: {e}")
+
 @api_router.put("/jobs/{job_id}")
 async def update_job(job_id: str, data: dict):
+    # Fetch current job before update to detect changes
+    current_job = await db.jobs.find_one({"id": job_id})
+    if not current_job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    
     update_fields = {}
     status_order_map = {"New": 0, "Revision Needed": 1, "In Progress": 2, "In Review": 3, "Complete": 4}
     
@@ -1871,10 +1951,36 @@ async def update_job(job_id: str, data: dict):
     
     update_fields["updated_at"] = datetime.utcnow()
     
-    result = await db.jobs.update_one({"id": job_id}, {"$set": update_fields})
-    if result.matched_count == 0:
-        raise HTTPException(status_code=404, detail="Job not found")
-    return {"success": True}
+    await db.jobs.update_one({"id": job_id}, {"$set": update_fields})
+    
+    # Send notifications based on changes
+    updated_job = await db.jobs.find_one({"id": job_id})
+    updated_job.pop("_id", None)
+    
+    old_assigned = current_job.get("assigned_to", "")
+    new_assigned = data.get("assigned_to")
+    old_status = current_job.get("status", "")
+    new_status = data.get("status")
+    
+    # Notify on assignment change
+    if new_assigned is not None and new_assigned != old_assigned and new_assigned:
+        if old_assigned:
+            # Reassigned from someone else
+            import asyncio
+            asyncio.create_task(send_job_notification(new_assigned, updated_job, "reassigned", old_value=old_assigned))
+        else:
+            # Freshly assigned
+            import asyncio
+            asyncio.create_task(send_job_notification(new_assigned, updated_job, "assigned"))
+    
+    # Notify on status change (to the assigned person)
+    if new_status and new_status != old_status:
+        assigned_person = new_assigned if new_assigned is not None else old_assigned
+        if assigned_person:
+            import asyncio
+            asyncio.create_task(send_job_notification(assigned_person, updated_job, "status_change", old_value=old_status, new_value=new_status))
+    
+    return {"success": True, "notification_sent": True}
 
 @api_router.put("/jobs/{job_id}/archive")
 async def archive_job(job_id: str):

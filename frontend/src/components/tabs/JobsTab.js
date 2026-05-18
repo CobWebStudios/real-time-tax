@@ -31,6 +31,7 @@ function JobsTab() {
   const [showAddClient, setShowAddClient] = useState(false);
   const [showAddStaff, setShowAddStaff] = useState(false);
   const [newStaffName, setNewStaffName] = useState('');
+  const [newStaffEmail, setNewStaffEmail] = useState('');
   const [newClient, setNewClient] = useState({
     customer_name: '', customer_id: '', customer_type: 'Individual',
     gst_frequency: '', assigned_to: '', notes: '', job_type: 'Income Tax Return',
@@ -116,8 +117,9 @@ function JobsTab() {
   const addNewStaff = async () => {
     if (!newStaffName.trim()) return;
     try {
-      await axios.post(`${API_URL}/staff`, { name: newStaffName });
+      await axios.post(`${API_URL}/staff`, { name: newStaffName, email: newStaffEmail });
       setNewStaffName('');
+      setNewStaffEmail('');
       setShowAddStaff(false);
       fetchStaff();
     } catch (err) {
@@ -277,12 +279,16 @@ function JobsTab() {
           <div style={{ marginBottom: '10px' }}>
             {staff.map(s => (
               <div key={s.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 12px', background: '#f8f8f8', borderRadius: '6px', marginBottom: '6px' }}>
-                <span style={{ fontWeight: '600' }}><FiUser style={{ marginRight: '6px' }} />{s.name}</span>
+                <div>
+                  <span style={{ fontWeight: '600' }}><FiUser style={{ marginRight: '6px' }} />{s.name}</span>
+                  {s.email && <span style={{ fontSize: '12px', color: '#888', marginLeft: '8px' }}>{s.email}</span>}
+                </div>
               </div>
             ))}
           </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <input type="text" value={newStaffName} onChange={(e) => setNewStaffName(e.target.value)} placeholder="New staff name..." style={{ flex: 1, padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd' }} onKeyDown={(e) => e.key === 'Enter' && addNewStaff()} />
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <input type="text" value={newStaffName} onChange={(e) => setNewStaffName(e.target.value)} placeholder="Name..." style={{ flex: 1, minWidth: '120px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd' }} />
+            <input type="email" value={newStaffEmail} onChange={(e) => setNewStaffEmail(e.target.value)} placeholder="Email..." style={{ flex: 1, minWidth: '160px', padding: '8px 12px', borderRadius: '8px', border: '1px solid #ddd' }} onKeyDown={(e) => e.key === 'Enter' && addNewStaff()} />
             <button onClick={addNewStaff} style={{ background: '#c9a84c', color: 'white', border: 'none', borderRadius: '8px', padding: '8px 16px', cursor: 'pointer' }}><FiPlus /> Add</button>
           </div>
         </div>
