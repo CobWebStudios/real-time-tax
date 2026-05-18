@@ -354,6 +354,20 @@ function JobsTab() {
                     <option value="">Unassigned</option>
                     {staff.map(s => <option key={s.id} value={s.name}>{s.name}</option>)}
                   </select>
+                  <select
+                    value={job.job_type || ''}
+                    onChange={(e) => updateJob(job.id, 'job_type', e.target.value)}
+                    style={{ padding: '6px 10px', borderRadius: '6px', fontSize: '12px', border: '1px solid #ddd', background: job.job_type ? '#f0f4f8' : '#fff', cursor: 'pointer', minWidth: '110px', color: '#333' }}
+                  >
+                    <option value="">No Task</option>
+                    <option value="EOY">EOY</option>
+                    <option value="GST Return">GST Return</option>
+                    <option value="Income Tax Return">Income Tax Return</option>
+                    <option value="Financial Statements">Financial Statements</option>
+                    <option value="BAS/ICA">BAS/ICA</option>
+                    <option value="Provisional Tax">Provisional Tax</option>
+                    <option value="Other">Other</option>
+                  </select>
                   <button
                     onClick={() => archiveJob(job.id, job.customer_name)}
                     title="Archive client"
