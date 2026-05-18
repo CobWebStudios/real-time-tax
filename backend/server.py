@@ -1862,7 +1862,7 @@ async def list_jobs(status: Optional[str] = None, assigned_to: Optional[str] = N
         }
     }
 
-async def send_job_notification(staff_name: str, job: dict, change_type: str, old_value: str = "", new_value: str = ""):
+async def send_job_notification(staff_name: str, job: dict, change_type: str, old_value: str = "", new_value: str = "", notes: str = ""):
     """Send email notification to staff member about a job change."""
     staff_doc = await db.staff.find_one({"name": staff_name, "active": True})
     if not staff_doc or not staff_doc.get("email"):
@@ -1871,6 +1871,7 @@ async def send_job_notification(staff_name: str, job: dict, change_type: str, ol
     
     staff_email = staff_doc["email"]
     customer_name = job.get("customer_name", "Unknown")
+    job_notes = notes or job.get("notes", "")
     
     if change_type == "assigned":
         subject = f"New Job Assigned: {customer_name}"
@@ -1895,7 +1896,25 @@ async def send_job_notification(staff_name: str, job: dict, change_type: str, ol
         detail = f"<strong>{customer_name}</strong> has been reassigned to you (previously with {old_value or 'unassigned'})."
         action = "Please review and pick up where it was left off."
     else:
-        return
+        # General update notification
+        subject = f"Job Update: {customer_name}"
+        heading = "Job update notification"
+        detail = f"There's an update on <strong>{customer_name}</strong> that requires your attention."
+        action = "Please check the job board for details."
+    
+    notes_html = ""
+    if job_notes:
+        notes_html = f"""
+                    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background: #fff8e1; border-left: 3px solid #c9a84c; border-radius: 4px; margin-bottom: 14px;">
+                        <tr><td style="padding: 10px 14px;">
+                            <p style="font-size: 11px; color: #888; margin: 0 0 4px; font-weight: 600; text-transform: uppercase;">Notes</p>
+                            <p style="font-size: 13px; color: #333; margin: 0; line-height: 1.5;">{job_notes}</p>
+                        </td></tr>
+                    </table>"""
+    
+    tax_year = job.get("tax_year", "")
+    gst_period = job.get("gst_period", "")
+    job_type = job.get("job_type", "")
     
     body_html = f"""
     <html><head><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
@@ -1914,8 +1933,12 @@ async def send_job_notification(staff_name: str, job: dict, change_type: str, ol
                             <p style="font-size: 14px; color: #333; font-weight: 700; margin: 0;">{customer_name}</p>
                             {"<p style='font-size: 12px; color: #888; margin: 8px 0 4px;'>Type</p><p style='font-size: 13px; color: #333; margin: 0;'>" + job.get('customer_type', '') + "</p>" if job.get('customer_type') else ""}
                             {"<p style='font-size: 12px; color: #888; margin: 8px 0 4px;'>IRD</p><p style='font-size: 13px; color: #333; margin: 0;'>" + job.get('customer_id', '') + "</p>" if job.get('customer_id') else ""}
+                            {"<p style='font-size: 12px; color: #888; margin: 8px 0 4px;'>Task</p><p style='font-size: 13px; color: #333; margin: 0;'>" + job_type + "</p>" if job_type else ""}
+                            {"<p style='font-size: 12px; color: #888; margin: 8px 0 4px;'>Tax Year</p><p style='font-size: 13px; color: #333; margin: 0;'>" + tax_year + "</p>" if tax_year else ""}
+                            {"<p style='font-size: 12px; color: #888; margin: 8px 0 4px;'>GST Period</p><p style='font-size: 13px; color: #333; margin: 0;'>" + gst_period + "</p>" if gst_period else ""}
                         </td></tr>
                     </table>
+                    {notes_html}
                     <p style="font-size: 13px; color: #0078C8; font-weight: 600; margin: 0;">{action}</p>
                 </td></tr>
                 <tr><td style="background: #c9a84c; padding: 12px; text-align: center;">
@@ -1953,34 +1976,26 @@ async def update_job(job_id: str, data: dict):
     
     await db.jobs.update_one({"id": job_id}, {"$set": update_fields})
     
-    # Send notifications based on changes
-    updated_job = await db.jobs.find_one({"id": job_id})
-    updated_job.pop("_id", None)
+    return {"success": True}
+
+@api_router.post("/jobs/{job_id}/notify")
+async def notify_job_staff(job_id: str, data: dict = {}):
+    """Manually send email notification to the assigned staff member about this job."""
+    job = await db.jobs.find_one({"id": job_id})
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
     
-    old_assigned = current_job.get("assigned_to", "")
-    new_assigned = data.get("assigned_to")
-    old_status = current_job.get("status", "")
-    new_status = data.get("status")
+    assigned_to = job.get("assigned_to", "")
+    if not assigned_to:
+        raise HTTPException(status_code=400, detail="No staff assigned to this job")
     
-    # Notify on assignment change
-    if new_assigned is not None and new_assigned != old_assigned and new_assigned:
-        if old_assigned:
-            # Reassigned from someone else
-            import asyncio
-            asyncio.create_task(send_job_notification(new_assigned, updated_job, "reassigned", old_value=old_assigned))
-        else:
-            # Freshly assigned
-            import asyncio
-            asyncio.create_task(send_job_notification(new_assigned, updated_job, "assigned"))
+    job.pop("_id", None)
+    notes = data.get("notes", job.get("notes", ""))
+    change_type = data.get("change_type", "update")
     
-    # Notify on status change (to the assigned person)
-    if new_status and new_status != old_status:
-        assigned_person = new_assigned if new_assigned is not None else old_assigned
-        if assigned_person:
-            import asyncio
-            asyncio.create_task(send_job_notification(assigned_person, updated_job, "status_change", old_value=old_status, new_value=new_status))
+    await send_job_notification(assigned_to, job, change_type, notes=notes)
     
-    return {"success": True, "notification_sent": True}
+    return {"success": True, "notified": assigned_to}
 
 @api_router.put("/jobs/{job_id}/archive")
 async def archive_job(job_id: str):

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { FiUpload, FiPlus, FiSearch, FiUser, FiCalendar, FiAlertTriangle, FiCheckCircle, FiClock, FiRefreshCw, FiArchive, FiUserPlus, FiX, FiFilter } from 'react-icons/fi';
+import { FiUpload, FiPlus, FiSearch, FiUser, FiCalendar, FiAlertTriangle, FiCheckCircle, FiClock, FiRefreshCw, FiArchive, FiUserPlus, FiX, FiFilter, FiMail } from 'react-icons/fi';
 
 const API_URL = '/api';
 
@@ -124,6 +124,15 @@ function JobsTab() {
       fetchStaff();
     } catch (err) {
       alert('Failed to add staff: ' + err.message);
+    }
+  };
+
+  const notifyStaff = async (jobId, jobName) => {
+    try {
+      const res = await axios.post(`${API_URL}/jobs/${jobId}/notify`);
+      alert(`Email sent to ${res.data.notified} for "${jobName}"`);
+    } catch (err) {
+      alert('Failed to send: ' + (err.response?.data?.detail || err.message));
     }
   };
 
@@ -325,8 +334,7 @@ function JobsTab() {
                     {job.next_gst_due && <span><FiCalendar size={10} /> Next GST: {formatDate(job.next_gst_due)}</span>}
                     {job.lodgement_date && <span>Lodged: {formatDate(job.lodgement_date)}</span>}
                   </div>
-                  {job.notes && <p style={{ fontSize: '12px', color: '#666', margin: '4px 0 0', fontStyle: 'italic' }}>{job.notes}</p>}
-                </div>
+                  </div>
 
                 {/* Right: Controls */}
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -446,7 +454,25 @@ function JobsTab() {
                   >
                     <FiArchive size={14} />
                   </button>
+                  <button
+                    onClick={() => notifyStaff(job.id, job.customer_name)}
+                    title="Email assigned staff"
+                    disabled={!job.assigned_to}
+                    style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #13B5EA', background: job.assigned_to ? '#e8f4fd' : '#f0f0f0', cursor: job.assigned_to ? 'pointer' : 'not-allowed', color: job.assigned_to ? '#0078C8' : '#ccc' }}
+                  >
+                    <FiMail size={14} />
+                  </button>
                 </div>
+              </div>
+              {/* Notes row */}
+              <div style={{ marginTop: '6px' }}>
+                <input
+                  type="text"
+                  placeholder="Add notes..."
+                  defaultValue={job.notes || ''}
+                  onBlur={(e) => { if (e.target.value !== (job.notes || '')) updateJob(job.id, 'notes', e.target.value); }}
+                  style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', border: '1px solid #eee', fontSize: '12px', color: '#555', boxSizing: 'border-box', background: '#fafafa' }}
+                />
               </div>
             </div>
           ))}
