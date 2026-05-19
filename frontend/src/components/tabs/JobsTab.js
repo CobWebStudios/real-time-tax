@@ -6,8 +6,10 @@ const API_URL = '/api';
 
 const STATUS_COLORS = {
   'New': '#13B5EA',
-  'In Progress': '#c9a84c',
+  'WIP-High Priority': '#dc3545',
+  'WIP-Low Priority': '#c9a84c',
   'In Review': '#6366f1',
+  'Awaiting Client Documents': '#ff9800',
   'Revision Needed': '#dc3545',
   'Complete': '#28a745',
 };
@@ -179,9 +181,11 @@ function JobsTab() {
           {[
             { label: 'All', value: '', count: counts.total },
             { label: 'New', value: 'New', count: counts.new },
-            { label: 'In Progress', value: 'In Progress', count: counts.in_progress },
+            { label: 'WIP-High', value: 'WIP-High Priority', count: counts.wip_high },
+            { label: 'WIP-Low', value: 'WIP-Low Priority', count: counts.wip_low },
             { label: 'In Review', value: 'In Review', count: counts.in_review },
             { label: 'Revision', value: 'Revision Needed', count: counts.revision },
+            { label: 'Awaiting Docs', value: 'Awaiting Client Documents', count: counts.awaiting_docs },
             { label: 'Complete', value: 'Complete', count: counts.complete },
           ].map(s => (
             <button
@@ -349,8 +353,10 @@ function JobsTab() {
                     }}
                   >
                     <option value="New">New</option>
-                    <option value="In Progress">In Progress</option>
+                    <option value="WIP-High Priority">WIP-High Priority</option>
+                    <option value="WIP-Low Priority">WIP-Low Priority</option>
                     <option value="In Review">In Review</option>
+                    <option value="Awaiting Client Documents">Awaiting Client Documents</option>
                     <option value="Revision Needed">Revision Needed</option>
                     <option value="Complete">Complete</option>
                   </select>
@@ -375,7 +381,6 @@ function JobsTab() {
                     <option value="BAS/ICA">BAS/ICA</option>
                     <option value="Provisional Tax">Provisional Tax</option>
                     <option value="Other">Other</option>
-                    <option value="Awaiting Client Documents">Awaiting Client Documents</option>
                   </select>
                   <select
                     value={job.tax_year || ''}

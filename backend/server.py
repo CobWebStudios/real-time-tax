@@ -1844,19 +1844,23 @@ async def list_jobs(status: Optional[str] = None, assigned_to: Optional[str] = N
     # Counts
     total = await db.jobs.count_documents({"is_archived": {"$ne": True}})
     new_count = await db.jobs.count_documents({"status": "New", "is_archived": {"$ne": True}})
-    in_progress = await db.jobs.count_documents({"status": "In Progress", "is_archived": {"$ne": True}})
+    wip_high = await db.jobs.count_documents({"status": "WIP-High Priority", "is_archived": {"$ne": True}})
+    wip_low = await db.jobs.count_documents({"status": "WIP-Low Priority", "is_archived": {"$ne": True}})
     in_review = await db.jobs.count_documents({"status": "In Review", "is_archived": {"$ne": True}})
     revision = await db.jobs.count_documents({"status": "Revision Needed", "is_archived": {"$ne": True}})
     complete = await db.jobs.count_documents({"status": "Complete", "is_archived": {"$ne": True}})
+    awaiting_docs = await db.jobs.count_documents({"status": "Awaiting Client Documents", "is_archived": {"$ne": True}})
     
     return {
         "jobs": jobs,
         "counts": {
             "total": total,
             "new": new_count,
-            "in_progress": in_progress,
+            "wip_high": wip_high,
+            "wip_low": wip_low,
             "in_review": in_review,
             "revision": revision,
+            "awaiting_docs": awaiting_docs,
             "complete": complete
         }
     }
@@ -1962,7 +1966,7 @@ async def update_job(job_id: str, data: dict):
         raise HTTPException(status_code=404, detail="Job not found")
     
     update_fields = {}
-    status_order_map = {"New": 0, "Revision Needed": 1, "In Progress": 2, "In Review": 3, "Complete": 4}
+    status_order_map = {"New": 0, "Revision Needed": 1, "WIP-High Priority": 2, "WIP-Low Priority": 3, "Awaiting Client Documents": 4, "In Review": 5, "Complete": 6}
     
     for field in ["status", "assigned_to", "notes", "job_type", "tax_year", "gst_period"]:
         if field in data:
@@ -2062,7 +2066,7 @@ async def upload_client_list(file: UploadFile = File(...)):
         elif 'gst filing frequency' in h: col_map['gst_frequency'] = i
         elif 'return expected' in h: col_map['return_expected'] = i
     
-    status_order_map = {"New": 0, "Revision Needed": 1, "In Progress": 2, "In Review": 3, "Complete": 4}
+    status_order_map = {"New": 0, "Revision Needed": 1, "WIP-High Priority": 2, "WIP-Low Priority": 3, "Awaiting Client Documents": 4, "In Review": 5, "Complete": 6}
     imported = 0
     skipped = 0
     
