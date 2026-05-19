@@ -375,6 +375,7 @@ function JobsTab() {
                     <option value="BAS/ICA">BAS/ICA</option>
                     <option value="Provisional Tax">Provisional Tax</option>
                     <option value="Other">Other</option>
+                    <option value="Awaiting Client Documents">Awaiting Client Documents</option>
                   </select>
                   <select
                     value={job.tax_year || ''}
